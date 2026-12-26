@@ -18,7 +18,7 @@ include $(IHU_SDK)/sdk.mk
 # for the Cortex-A9 of the IHU 3.0 as well, see ../slint-showcase/Makefile
 IHU_CFLAGS := $(subst cortex-a15,cortex-a9,$(subst vfpv4-d16,vfpv3-d16,$(IHU_CFLAGS)))
 OBJ     := $(addprefix build/,host.o game.o sound.o screen.o car.o libc.o log.o crash.o rt64.o start.o ihulib.o entry.o) \
-           $(patsubst $(CORE)/%.c,build/core/%.o,$(wildcard $(CORE)/*.c))
+           $(patsubst $(CORE)/%.c,build/core/%.o,$(sort $(wildcard $(CORE)/*.c)))
 
 pkg: $(EXE) $(wildcard qml/* icons/*.png) app.conf LICENSE THIRD-PARTY.md
 	rm -rf $(PKG) && mkdir -p $(PKG)
