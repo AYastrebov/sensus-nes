@@ -35,7 +35,7 @@ PLAY = '--state 0.3,3 --signal 1,play,1,1 '                # the second in the l
 # name -> simulator arguments, exit code, texts in this order in the log, texts not in it, colours of its pictures
 GAME = PLAY + ('--shot 2.5,{out}/blue.png --signal 3,pad,1,1 --shot 3.8,{out}/red.png --signal 4,pad,128,2 --shot 4.8,{out}/green.png --signal 5,pad,9,2 --shot 5.8,{out}/white.png '
                '--signal 6,pad,0,1 --shot 6.8,{out}/again.png --signal 7,act,1 --signal 8,act,2 --signal 9,act,4 --signal 9.5,state --state 10,3 --signal 11,act,2 --signal 12,act,3 --exit-after 13.5 ').replace('--signal 9.5,state ', '')
-SEEN = ['tile text \'NES Player\'', 'games: 4', 'place 8,320', 'listens for driving: 1', 'asking for full screen', 'state 4', 'cartridge of kind 0', 'goes on', 'music output is asked for', 'sound opens on device 44', 'first picture', '[game] waits', 'music output is given back',
+SEEN = ['tile text \'NES Player\'', 'games: 5', 'place 8,320', 'listens for driving: 1', 'asking for full screen', 'state 4', 'cartridge of kind 0', 'goes on', 'music output is asked for', 'sound opens on device 44', 'first picture', '[game] waits', 'music output is given back',
         'goes on', 'music output is asked for', '[game] reset', 'state 3', '[game] waits', 'asking for full screen', 'state 4', 'goes on', '[game] waits', '--exit-after']
 COLOURS = {'blue': BLUE, 'red': RED, 'green': GREEN, 'white': WHITE, 'again': BLUE}
 ALONE = ['[game] goes on', '[game] waits', '[sound] none;']
@@ -66,7 +66,7 @@ SCENES = {
     # how a finger comes is known from the first one; a touch is the last word
     'mouse': (PLAY + '--finger 0.8,mouse --finger 1.5,mouse --exit-after 2.5', 0, ['gets mouseOnly 1'], ['as touches'], {}),
     'touch': (PLAY + '--finger 0.8,mouse --finger 1.5,touch --finger 1.6,mouse --exit-after 2.5', 0, ['gets mouseOnly 1', 'gets mouseOnly 0', '--exit-after'], ['mouseOnly 0\nsim: main.qml gets mouseOnly 1'], {}),
-    'many': ('--state 0.3,3 --exit-after 4', 0, ['games: 2000, and more that have no room'], [], {}),
+    'many': ('--state 0.3,3 --exit-after 4', 0, ['games: 2000, on the unit: 0, and more that have no room'], [], {}),
     # files that are no games, and one of a kind that nobody knows: the list stays
     'cut': ('--state 0.3,3 --signal 1,play,0,1 --exit-after 2', 0, ['cut short'], ['goes on'], {}),
     'other': ('--state 0.3,3 --signal 1,play,2,1 --signal 1.5,play,2,1 --signal 2,play,1,1 --exit-after 3.5', 0, ['not a game for the NES', 'main.qml gets trouble 0', 'not a game for the NES', 'main.qml gets trouble 3', 'goes on'], [], {}),
@@ -91,8 +91,13 @@ def stock(root):
     (root / 'UH10/unknown.nes').write_bytes(cartridge(4095))
     (root / 'UH10/notes.txt').write_text('no game')
     (root / 'UH10/._Test Game.nes').write_text('the shadow a Mac leaves')
-    (d / 'too/deep').mkdir(parents=True)
-    (d / 'too/deep/hidden.nes').write_bytes(good)
+    (d / 'a/b/c').mkdir(parents=True)
+    (d / 'a/b/c/zz far down.nes').write_bytes(good)
+    (d / '1/2/3/4/5/6').mkdir(parents=True)
+    (d / '1/2/3/4/5/6/too deep.nes').write_bytes(good)
+
+
+MORE = {}                                                  # what else is on the stick
 
 
 def run(name, args, after=None):
@@ -100,6 +105,7 @@ def run(name, args, after=None):
     data = root / 'HDD3/Qt/0x000000BB/data'
     data.mkdir(parents=True)
     if name not in ('sticks', 'swap'): stock(root)
+    if name in MORE: MORE[name](root)
     if name == 'many':
         for i in range(2100): (root / f'UH10/game {i}.nes').touch()
     if name in ('asked', 'asked-once'):
@@ -111,7 +117,7 @@ def run(name, args, after=None):
     (out / name / 'log.txt').write_text(log)
     bad = [ln for ln in log.splitlines() if re.search('PROBLEM|ERROR|NOT |panick', ln)]
     for f in (root / 'HDD3/homebrew').rglob('*.log'):
-        if re.search(rb'Test Game|My Games|cut one|text\.|unknown\.nes', f.read_bytes()): bad.append('the log has the name of a file')
+        if re.search(rb'Test Game|My Games|far down|cut one|text\.|unknown\.nes', f.read_bytes()): bad.append('the log has the name of a file')
     return log + f'\nexit code {p.returncode}', bad, root
 
 
@@ -158,7 +164,7 @@ def sticks():
         time.sleep(4); shutil.rmtree(root / 'UH10')
     log, bad, _ = run('sticks', '--state 0.3,3 --signal 5.5,play,1,2 --signal 9,act,1 --signal 9.5,act,3 --exit-after 12', after)
     got = re.findall(r'\[game\] (sticks: \w+, games: \d+|goes on|waits)', log)
-    want = ['sticks: none, games: 0', 'sticks: yes, games: 4', 'goes on', 'waits', 'sticks: none, games: 0']
+    want = ['sticks: none, games: 0', 'sticks: yes, games: 5', 'goes on', 'waits', 'sticks: none, games: 0']
     return bad + [f'{got}, not {want}'] * (got != want)
 
 
@@ -169,8 +175,67 @@ def swap():
     def first(root): stock(root); after(root)
     log, bad, _ = run('swap', '--state 0.3,3 --signal 2.5,play,1,1 --signal 6,act,3 --signal 7,play,0,2 --exit-after 9', first)
     got = re.findall(r'\[game\] (sticks: \w+, games: \d+|goes on|waits)', log)
-    want = ['sticks: yes, games: 4', 'goes on', 'waits', 'sticks: yes, games: 1', 'goes on']
+    want = ['sticks: yes, games: 5', 'goes on', 'waits', 'sticks: yes, games: 1', 'goes on']
     return bad + [f'{got}, not {want}'] * (got != want)
+
+
+def tree(d): return {str(p.relative_to(d)): p.read_bytes() for p in d.rglob('*') if p.is_file() and p.suffix != '.log'}
+
+
+def copies(name, args, want, never=(), after=None, more=None):
+    """a run with copies: what the log has in this order, and that the stick is as it was; gives what lies on the unit then"""
+    if more: MORE[name] = more
+    log, bad, root = run(name, args, after)
+    at = 0
+    for t in want:
+        i = log.find(t, at)
+        if i < 0: bad.append(f'no {t!r} in the log, or not in its place')
+        else: at = i + len(t)
+    bad += [f'{t!r} is in the log' for t in never if t in log]
+    if (root / 'UH10').exists():
+        fresh = out / name / 'fresh'
+        stock(fresh)
+        if more: more(fresh)
+        if tree(root / 'UH10') != tree(fresh / 'UH10'): bad.append('something on the stick has changed')
+    return bad, tree(root / 'HDD3/Qt/0x000000BB/data/games')
+
+
+def keep():
+    """one is copied, the stick goes, it is played, and removed"""
+    def after(root): time.sleep(4); shutil.rmtree(root / 'UH10')
+    bad, there = copies('keep', '--state 0.3,3 --signal 1.5,copy,1,1 --signal 6.5,play,0,3 --signal 8.5,act,1 --signal 9,act,3 --signal 10,remove,0,4 --exit-after 11.5',
+                        ['games: 5, on the unit: 0', '[copy] one: 0', 'games: 5, on the unit: 1', 'sticks: none, games: 1, on the unit: 1', 'goes on', '[game] waits', '[copy] removed: 0', 'games: 0, on the unit: 0'], after=after)
+    return bad + [f'{list(there)} is left'] * bool(there)
+
+
+def copy_all():
+    """all; a file that is no game is left out, a second game of the same name gets a number; one on a stick is not removed"""
+    def more(root): (root / 'UH10/Other').mkdir(); (root / 'UH10/Other/test game.nes').write_bytes(cartridge() + b'x')
+    bad, there = copies('copy-all', '--state 0.3,3 --signal 1.5,copy,-1,1 --signal 5,remove,5,2 --exit-after 7',
+                        ['games: 6, on the unit: 0', '[copy] 6 of 6, 1 of them left out', 'gets trouble 11', 'games: 6, on the unit: 5', '[copy] removed'], more=more)
+    good = cartridge()
+    if sorted(there.values()) != sorted([good, good, good[:9000], good + b'x', cartridge(4095)]): bad.append(f'on the unit: { {k: len(v) for k, v in there.items()} }')
+    if 'unknown.nes' not in there or sorted(k.lower() for k in there if k.lower().startswith('test game')) != ['test game 2.nes', 'test game.nes']: bad.append(f'names: {sorted(there)}')
+    return bad
+
+
+def copy_stop():
+    """somebody has had enough"""
+    def more(root):
+        for i in range(400): (root / f'UH10/n{i}.nes').write_bytes(cartridge())
+    bad, there = copies('copy-stop', '--state 0.3,3 --signal 2,copy,-1,1 --signal 2.1,act,3 --signal 5,play,1,2 --exit-after 6.5', ['on the unit: 0', '[copy] ', 'on the unit: ', 'goes on'], more=more)
+    return bad + [f'{len(there)} were copied'] * (not 0 < len(there) < 300)
+
+
+def copy_full():
+    bad, there = copies('copy-full', '--free 400 --state 0.3,3 --signal 1.5,copy,1,1 --exit-after 3', ['no room: 400 MB', 'gets trouble 9'])
+    return bad + ['something is there'] * bool(there)
+
+
+def copy_refused():
+    """the disk does not take the name: nothing half-done stays"""
+    bad, there = copies('copy-refused', '--fail move --state 0.3,3 --signal 1.5,copy,-1,1 --signal 3,play,1,2 --exit-after 5', ['[copy] cannot be written', 'gets trouble 10', 'goes on'])
+    return bad + [f'{list(there)} is there'] * bool(there)
 
 
 def ends():
@@ -206,6 +271,8 @@ def page():
     if not item: return ['main.qml does not load', *(e.toString() for e in view.errors())]
     item.pad.connect(lambda b, n: sent.append(('pad', b, n)))
     item.play.connect(lambda n, l: sent.append(('play', n, l)))
+    item.copy.connect(lambda n, l: sent.append(('copy', n, l)))
+    item.remove.connect(lambda n, l: sent.append(('remove', n, l)))
     item.act.connect(lambda n: sent.append(('act', n)))
     item.wantsFullScreen.connect(lambda: sent.append(('full',)))
     finger = QTest.createTouchDevice()
@@ -236,9 +303,9 @@ def page():
     expect('before the first list', find('empty').property('text'), 'Reading...')
     put(games='1'); expect('no games', find('empty').property('text')[:15], 'No games found.'); shot('tile-empty')
     names = ['<b>Bold & co', 'Überspiel Ы', 'A name of a game that goes on and on and on until the line is at its end and then some'] + [f'Game {i}' for i in range(40)]
-    put(games='\n'.join(['2'] + [f'{n}\tNES/Games' if i % 2 else f'{n}\t' for i, n in enumerate(names)]))
+    put(games='\n'.join(['2'] + [f'{n}\tNES/Games\t0' if i % 2 else f'{n}\t\t{int(i == 0)}' for i, n in enumerate(names)]))
     shot('tile-list'); expect('all are shown', find('under').property('text'), 'Play only while parked')
-    put(games=item.property('games').replace('2', '2\t1        ', 1)); expect('not all are shown', find('under').property('text'), f'Only {len(names)} games are shown, the sticks have more'); expect('the number', item.property('listNumber'), 2)
+    put(games=item.property('games').replace('2', '2\t1        ', 1)); expect('not all are shown', find('under').property('text'), f'Only {len(names)} are shown, there are more'); expect('the number', item.property('listNumber'), 2)
     tap('fullScreen'); expect('full screen', told(), [('full',)])
     layout(10, 56, 748, 856, 1)
     im = shot('full-list')
@@ -250,6 +317,17 @@ def page():
     put(phase=0, trouble=4); expect('trouble', find('note').property('text'), 'This kind of cartridge is not supported'); shot('full-trouble')
     row(0); put(trouble=0); expect('trouble was read', find('note').property('text'), ''); told()
     put(driving=1); row(0); expect('not while driving', told(), []); shot('full-driving'); put(driving=0)
+
+    # copies
+    def button(i): return QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(660, int(r.y()) + 80 * i + 40))
+    expect('how many to copy', find('copyAll').property('label'), f'Copy all ({len(names) - 1})')
+    button(1); expect('copy one', told(), [('copy', 1, 2)])
+    tap('copyAll'); expect('copy all', told(), [('copy', -1, 2)])
+    button(0); expect('removing is asked first', told(), []); shot('full-sure'); button(0); expect('and then done', told(), [('remove', 0, 2)])
+    put(phase=3, copied=2, toCopy=42); expect('how far', find('note').property('text'), 'Copying 3 of 42'); expect('stop is there', seen('copyAll'), False); shot('full-copying')
+    button(1); row(1); expect('nothing else meanwhile', told(), []); tap('stop'); expect('stop', told(), [('act', 3)])
+    put(phase=0, trouble=9); expect('no room', find('note').property('text'), "The unit's disk has no room left"); put(trouble=0)
+    put(driving=1); button(1); tap('copyAll'); expect('no copies while driving', told(), []); put(driving=0)
 
     # is it parked?
     put(asking=1); expect('no buttons yet', seen('parked'), False); row(0); expect('nothing behind it', told(), []); put(asking=2); shot('question'); row(0); expect('nothing behind it', told(), [])
@@ -300,7 +378,7 @@ def page():
     return bad + [t for t in said if 'Injection of parameters' not in t]          # Qt 5.1 knows no other way
 
 
-PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
+PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
          'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'logs': lambda: ihu_logs.check(pkg, out / 'logs'), 'page': page}
 names = sys.argv[3:] or list(PARTS)
 shutil.rmtree(out, ignore_errors=True)

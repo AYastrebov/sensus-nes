@@ -14,6 +14,7 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000BB
 #define LOG_NAME L"NESPlayer"                         /* the folder of its logs, and their name on a USB stick */
 #include "app.h"
 #include "guard.h"
+extern "C" const wchar_t *app_folder(void) { return g_base; }
 static QString text(const wchar_t *s) { return QString::fromWCharArray((const ushort_t *)s, (int)ihu_wcslen(s)); }
 
 /* ---- IVIExtension.dll, the app's side of the HMI. Loaded while running: where it is missing, the log says so. ---- */
@@ -67,18 +68,18 @@ static void describe(bool collapsed)
 
 /* ---- the object that gets Qt's signals ---- */
 
-/* What moc would write for the eight slots. */
-#define NAMES "TileShell\0onWill\0\0onDid\0onDraw\0onFrame\0onFull\0onPad\0onPlay\0onAct"
-#define ENTRY(i, at, n) { -1, n, 0, 10 * 16 - i * 16 + at }
-static const struct { QByteArrayData d[10]; char s[sizeof NAMES]; } tile_strings = {
+/* What moc would write for the ten slots. */
+#define NAMES "TileShell\0onWill\0\0onDid\0onDraw\0onFrame\0onFull\0onPad\0onPlay\0onAct\0onCopy\0onRemove"
+#define ENTRY(i, at, n) { -1, n, 0, 12 * 16 - i * 16 + at }
+static const struct { QByteArrayData d[12]; char s[sizeof NAMES]; } tile_strings = {
   { ENTRY(0, 0, 9), ENTRY(1, 10, 6), ENTRY(2, 17, 0), ENTRY(3, 18, 5), ENTRY(4, 24, 6), ENTRY(5, 31, 7), ENTRY(6, 39, 6), ENTRY(7, 46, 5), ENTRY(8, 52, 6),
-    ENTRY(9, 59, 5) }, NAMES };
+    ENTRY(9, 59, 5), ENTRY(10, 65, 6), ENTRY(11, 72, 8) }, NAMES };
 static const unsigned tile_data[] = {
-  7, 0, 0, 0, 8, 14, 0, 0, 0, 0, 0, 0, 0, 0,             /* revision, class; 8 methods at 14; nothing else */
-  1, 0, 54, 2, 0x0a,  3, 0, 55, 2, 0x0a,  4, 0, 56, 2, 0x0a,  5, 0, 57, 2, 0x0a,  6, 0, 58, 2, 0x0a,
-  7, 2, 59, 2, 0x0a,  8, 2, 64, 2, 0x0a,  9, 1, 69, 2, 0x0a,
+  7, 0, 0, 0, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0,             /* revision, class; 10 methods at 14; nothing else */
+  1, 0, 64, 2, 0x0a,  3, 0, 65, 2, 0x0a,  4, 0, 66, 2, 0x0a,  5, 0, 67, 2, 0x0a,  6, 0, 68, 2, 0x0a,
+  7, 2, 69, 2, 0x0a,  8, 2, 74, 2, 0x0a,  9, 1, 79, 2, 0x0a,  10, 2, 82, 2, 0x0a,  11, 2, 87, 2, 0x0a,
   43, 43, 43, 43, 43,                                    /* all return void */
-  43, 2, 2, 2, 2,  43, 2, 2, 2, 2,  43, 2, 2,            /* two ints, two ints, one int, all unnamed */
+  43, 2, 2, 2, 2,  43, 2, 2, 2, 2,  43, 2, 2,  43, 2, 2, 2, 2,  43, 2, 2, 2, 2,      /* two ints, but one for onAct, all unnamed */
   0 };
 static void tile_metacall(QObject *o, QMetaObject::Call c, int id, void **a);
 extern const QMetaObject *const object_meta __asm__("__imp_?staticMetaObject@QObject@@2UQMetaObject@@B");
@@ -88,12 +89,12 @@ enum { COLLAPSED = 2, TILE = 3, FULL = 4 };              /* Layout.state */
 
 class TileShell : public QObject {
 public:
-  explicit TileShell(QQuickView *v) : QObject(0), view(v), last(), shown(false), changing(false), described(0), frames(0), beats(0), settle(0), blank(0), timer(0), beat_at(0), paused(false), driving(false), running(false), page(-1), trouble(0), mouse_only(-1), wanted(0), number(0), list(0), asking(0), listened_at(0), drawable(true) {}
+  explicit TileShell(QQuickView *v) : QObject(0), view(v), last(), shown(false), changing(false), described(0), frames(0), beats(0), settle(0), blank(0), timer(0), beat_at(0), paused(false), driving(false), running(false), page(-1), trouble(0), copied(0), mouse_only(-1), wanted(0), number(0), list(0), asking(0), listened_at(0), drawable(true) {}
   const QMetaObject *metaObject() const override { return &tile_meta; }
   int qt_metacall(QMetaObject::Call c, int id, void **a) override
   {
     id = QObject::qt_metacall(c, id, a);
-    if (id >= 0 && c == QMetaObject::InvokeMetaMethod) { if (id < 8) tile_metacall(this, c, id, a); id -= 8; }
+    if (id >= 0 && c == QMetaObject::InvokeMetaMethod) { if (id < 10) tile_metacall(this, c, id, a); id -= 10; }
     return id;
   }
 
@@ -112,6 +113,8 @@ public:
     this->number = number; this->list = list;
     want(PLAY);
   }
+  void onCopy(int number, int list) { quiet(); game_copy(number, list); decide(); }
+  void onRemove(int number, int list) { quiet(); game_remove(number, list); decide(); }
   enum { PAUSE = 1, GO_ON, LEAVE, RESET, PARKED, NOT_PARKED, PLAY };               /* main.qml has all but the last */
   void onAct(int what)
   {
@@ -193,13 +196,14 @@ private:
     forget();
     paused = false;
     if (what == PLAY) {
-      trouble = NOTHING; set("trouble", NOTHING);       /* the next may be the same one: the page hears of changes only */
+      quiet();
       game_play(number, list);
     }
     if (what == RESET) game_reset();
     if (last.state == TILE) onFull();
     decide();
   }
+  void quiet() { trouble = NOTHING; set("trouble", NOTHING); }                    /* the next may be the same one: the page hears of changes only */
   void forget() { wanted = 0; ask(0); }
   void ask(int n) { if (n != asking) { asking = n; set("asking", n); if (n == 2) ihu_log(L"[car] says nothing of driving: is it parked?"); } }
 
@@ -214,6 +218,8 @@ private:
     }
     consider();
     if (t != trouble) { trouble = t; set("trouble", t); }
+    int c = game_copied();
+    if (c != copied) { copied = c; set("copied", c >> 16); set("toCopy", c & 0xFFFF); }
     const wchar_t *list = game_list();
     if (list) {
       QObject *root = reinterpret_cast<QObject *>(view->rootObject());
@@ -311,7 +317,7 @@ private:
   int timer;                                             /* the fast one, while a game goes on */
   DWORD beat_at;
   bool paused, driving, running;
-  int page, trouble;                                     /* what main.qml was told last */
+  int page, trouble, copied;                             /* what main.qml was told last */
   int mouse_only;                                        /* -1 not known */
   int wanted, number, list, asking;                      /* what waits for the car's answer, and what main.qml shows of it */
   DWORD listened_at;
@@ -331,6 +337,8 @@ static void tile_metacall(QObject *o, QMetaObject::Call c, int id, void **a)
     case 5: t->onPad(*(int *)a[1], *(int *)a[2]); break;
     case 6: t->onPlay(*(int *)a[1], *(int *)a[2]); break;
     case 7: t->onAct(*(int *)a[1]); break;
+    case 8: t->onCopy(*(int *)a[1], *(int *)a[2]); break;
+    case 9: t->onRemove(*(int *)a[1], *(int *)a[2]); break;
   }
 }
 
@@ -446,6 +454,8 @@ extern "C" int ihu_main(void)
     link(view->rootObject(), "2pad(int,int)", shell, "1onPad(int,int)");
     link(view->rootObject(), "2play(int,int)", shell, "1onPlay(int,int)");
     link(view->rootObject(), "2act(int)", shell, "1onAct(int)");
+    link(view->rootObject(), "2copy(int,int)", shell, "1onCopy(int,int)");
+    link(view->rootObject(), "2remove(int,int)", shell, "1onRemove(int,int)");
   } else ihu_log(L"[host] main.qml did not load");
   shell->begin();
   ihu_log(L"[host] running");

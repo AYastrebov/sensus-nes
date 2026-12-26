@@ -1,6 +1,6 @@
 # NES Player
 
-Plays games for the Nintendo Entertainment System from a USB stick on Volvo Sensus head units (IHU). **Beta: it has run in a PC simulator only, not in a car.**
+Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **Beta: it has run in a PC simulator only, not in a car.**
 It is not affiliated with Nintendo, and has no games in it.
 
 > [!CAUTION]
@@ -8,7 +8,7 @@ It is not affiliated with Nintendo, and has no games in it.
 
 | ![The games](../../images/nes-list.png) | ![A game](../../images/nes-game.png) | ![Pause](../../images/nes-pause.png) |
 |---|---|---|
-| The games on a USB stick | A game, with its pad | Pause |
+| The games on the unit and on a stick | A game, with its pad | Pause |
 
 The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later). All from the PC simulator.
 
@@ -16,11 +16,14 @@ The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian 
 
 It is on the `beta` branch of [sensus-apps](https://github.com/AYastrebov/sensus-apps#install), for Homebrew.
 
-1. Put `.nes` files that you may use on a USB stick, at its top or in a folder there. Unpack zip files first.
+1. Put `.nes` files that you may use on a USB stick, at its top or in folders, up to six deep. Unpack zip files first.
 2. Open **NES Player** and tap a game. It goes to full screen, for the pad needs the room.
-3. **Pause** has **Go on**, **Reset** (the console's button) and **Other game**.
+3. **Copy** beside a game, or **Copy all** in full screen, puts it on the unit's hard disk: from then on it is there without the stick. **Remove** deletes that copy, never a file on a stick.
+4. **Pause** has **Go on**, **Reset** (the console's button) and **Other game**.
 
 A thumb between A and B holds both. The stick may be pulled out once a game runs.
+
+Copies are in `data\games` in the app's folder: updates keep them, removing the app may delete them. 500 MB of the disk stay free. A game with the name and size of one on the unit is listed once.
 
 The game waits while the app is a small tile or hidden, and as soon as the unit says that the car drives. Afterwards it waits for **Go on**.
 **If the unit does not say whether the car drives, the app asks you each time.** It then cannot stop a game by itself when you set off.
@@ -54,7 +57,7 @@ On Linux, with clang, lld, llvm, make, Python 3 and uv:
 ```sh
 make -C ../../OpenIHU/sdk libs     # once
 make                               # build/pkg, the package
-make test                          # 36 PASS lines, about a minute; ONLY="page a9" for some
+make test                          # 41 PASS lines, about a minute; ONLY="page a9" for some
 make dist                          # the package as a zip
 ```
 

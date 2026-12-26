@@ -16,28 +16,36 @@ Item {
     property int placeHeight: 0
     property int banner: 0                  // the height above the place where the unit takes the touches
     property int full: 0
-    property int phase: 0                   // 0 the list, 1 a game is being read, 2 a game
+    property int phase: 0                   // 0 the list, 1 a game is being read, 2 a game, 3 games are being copied
     property int paused: 0
     property int driving: 0
     property int asking: 0                  // 1 the car is asked whether it drives, 2 it says nothing: a person is asked
     property int mouseOnly: 0               // 1: this unit reports a finger as a mouse
     property int sound: 0
     property int trouble: 0
-    property string games: ""               // the list's number, then "name TAB folder" on lines of their own; "" until the sticks were looked at
+    property int copied: 0                  // of toCopy, while all are copied
+    property int toCopy: 0
+    property int removing: -1               // the row that asks whether it is meant
+    property string games: ""               // the list's number, then "name TAB folder TAB 1 if on the unit" on lines of their own; "" until the sticks were looked at
 
     signal wantsFullScreen()
     signal pad(int bits, int fingers)       // 1 A, 2 B, 4 Select, 8 Start, 16 up, 32 down, 64 left, 128 right
     signal play(int number, int list)
+    signal copy(int number, int list)       // to the unit; -1 all
+    signal remove(int number, int list)     // from the unit
     signal act(int what)                    // 1 pause, 2 go on, 3 back to the list, 4 the reset button, 5 the car is parked, 6 it is not
 
     property var rows: games === "" ? [] : games.split("\n").slice(1)
     property int listNumber: games === "" ? 0 : +games.split("\n")[0].split("\t")[0]
     property bool more: +games.split("\n")[0].split("\t")[1] === 1       // than have room
+    property int onSticks: { var n = 0; for (var i = 0; i < rows.length; i++) if (rows[i].split("\t")[2] === "0") n++; return n; }
+    property bool still: phase === 0 && !driving && !asking              // the list takes taps
     property bool playing: phase === 2 && full !== 0 && !paused && !driving
     property int held: 0
     property int most: 0
 
     onPlayingChanged: refresh([])
+    onGamesChanged: removing = -1
 
     function reason(n) {
         if (n === 1) return "The file cannot be read. Is the stick still in?";
@@ -47,6 +55,9 @@ Item {
         if (n === 5) return "The file is damaged: a part is missing";
         if (n === 6 || n === 7) return "The unit has no memory left";
         if (n === 8) return "The unit's screen cannot show games";
+        if (n === 9) return "The unit's disk has no room left";
+        if (n === 10) return "The unit's disk does not take it";
+        if (n === 11) return "Some files were left out: not games, or too large";
         return "";
     }
 
@@ -126,7 +137,15 @@ Item {
                 Column {
                     x: 28; anchors.verticalCenter: parent.verticalCenter
                     Text { text: "Games"; color: "#ffffff"; font.pixelSize: 32 }
-                    Text { objectName: "under"; text: root.more ? "Only " + root.rows.length + " games are shown, the sticks have more" : "Play only while parked"; color: "#a0a0a0"; font.pixelSize: 22 }
+                    Text { objectName: "under"; text: root.more ? "Only " + root.rows.length + " are shown, there are more" : "Play only while parked"; color: "#a0a0a0"; font.pixelSize: 22 }
+                }
+                Button {
+                    objectName: "copyAll"
+                    anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 270
+                    visible: root.full && root.onSticks > 0 && root.phase !== 3
+                    live: root.still
+                    label: "Copy all (" + root.onSticks + ")"; base: "#1f7f48"
+                    onTapped: root.copy(-1, root.listNumber)
                 }
                 Button { objectName: "fullScreen"; anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 180; visible: !root.full; label: "Full screen"; base: "#303030"; onTapped: root.wantsFullScreen() }
             }
@@ -139,17 +158,32 @@ Item {
                 model: root.rows.length
                 delegate: Rectangle {
                     id: line
-                    property var row: (root.rows[index] || "\t").split("\t")
+                    property var row: (root.rows[index] || "\t\t").split("\t")
+                    property bool here: row[2] === "1"
+                    property bool sure: root.removing === index
                     width: ListView.view.width; height: 80
                     color: touch.pressed ? "#303030" : "#181818"
                     Column {
-                        x: 28; width: parent.width - 56
+                        x: 28; width: parent.width - 56 - 180
                         anchors.verticalCenter: parent.verticalCenter
                         Text { width: parent.width; text: line.row[0]; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: "#ffffff"; font.pixelSize: 30 }
-                        Text { width: parent.width; text: line.row[1]; visible: text !== ""; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: "#a0a0a0"; font.pixelSize: 20 }
+                        Text { width: parent.width; text: line.here ? "On the unit" : line.row[1] ? "USB, " + line.row[1] : "USB"; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: line.here ? "#60c080" : "#a0a0a0"; font.pixelSize: 20 }
                     }
                     Rectangle { anchors.bottom: parent.bottom; x: 28; width: parent.width - x; height: 1; color: "#303030" }
-                    MouseArea { id: touch; anchors.fill: parent; onClicked: if (root.phase === 0 && !root.driving && !root.asking) root.play(index, root.listNumber) }
+                    MouseArea { id: touch; anchors.fill: parent; onClicked: if (root.still) root.play(index, root.listNumber) }
+                    Button {
+                        objectName: "row" + index
+                        anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                        width: 170; height: 64
+                        live: root.still
+                        label: !line.here ? "Copy" : line.sure ? "Sure?" : "Remove"
+                        base: line.sure ? "#a03030" : "#303030"
+                        onTapped: {
+                            if (!line.here) root.copy(index, root.listNumber);
+                            else if (line.sure) root.remove(index, root.listNumber);
+                            else root.removing = index;
+                        }
+                    }
                 }
             }
             Text {
@@ -158,8 +192,14 @@ Item {
                 width: parent.width - 80
                 visible: root.rows.length === 0
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                text: root.trouble >= 6 ? root.reason(root.trouble) : root.games === "" ? "Reading..." : "No games found.\n\nPut your own .nes files on a USB stick, at the top or in a folder. Zip files must be unpacked first."
+                text: root.trouble >= 6 && root.trouble <= 8 ? root.reason(root.trouble) : root.games === "" ? "Reading..." : "No games found.\n\nPut your own .nes files on a USB stick, at the top or in a folder. Zip files must be unpacked first.\n\nThen play them from the stick, or copy them to the unit."
                 color: "#a0a0a0"; font.pixelSize: 28
+            }
+            Button {
+                objectName: "stop"
+                anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 180
+                visible: root.full && root.phase === 3 && root.toCopy > 1
+                label: "Stop"; onTapped: root.act(3)
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -172,7 +212,7 @@ Item {
                     objectName: "note"
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, page.width - 88); elide: Text.ElideRight
-                    text: root.driving ? "You can play when the car is parked" : root.phase === 1 ? "Reading the game..." : root.rows.length ? root.reason(root.trouble) : ""
+                    text: root.driving ? "You can play when the car is parked" : root.phase === 1 ? "Reading the game..." : root.phase === 3 ? (root.toCopy ? "Copying " + Math.min(root.copied + 1, root.toCopy) + " of " + root.toCopy : "One moment...") : root.rows.length ? root.reason(root.trouble) : ""
                     color: "#ffffff"; font.pixelSize: 24
                 }
             }

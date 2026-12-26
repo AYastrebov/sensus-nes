@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only
- * The second thread: finds the games on the USB sticks, reads one, and plays it with QuickNES. The first thread leaves its wishes in a few numbers and
+ * The second thread: finds the games on the USB sticks and on the unit, copies them there, reads one, and plays it with QuickNES. The first thread leaves its wishes in a few numbers and
  * looks at a few others; the pictures change hands without a lock: one is being drawn into, one is on the screen, and the number of the newest is in
  * `newest`. */
 #include "app.h"
@@ -8,26 +8,28 @@
 #include "Nes_Emu.h"
 
 /* ---- between the threads ---- */
-enum { WISH_NONE, WISH_LEAVE, WISH_RESET, WISH_END, WISH_PLAY = 16 };                                                     /* and from there on: list * GAMES + number */
+enum { WISH_NONE, WISH_LEAVE, WISH_RESET, WISH_END, WISH_COPY_ALL, WISH_GAME = 16, PLAY = 0, COPY, REMOVE, KINDS };         /* and from WISH_GAME on: (list * GAMES + number) * KINDS + what */
 #define SET(x, v) __atomic_store_n(&x, v, __ATOMIC_SEQ_CST)
 #define GET(x) __atomic_load_n(&x, __ATOMIC_SEQ_CST)
 #define SWAP(x, v) __atomic_exchange_n(&x, v, __ATOMIC_SEQ_CST)
-static volatile int phase = LIST, trouble, running, pad, fingers, sounding, ended, told;
+static volatile int phase = LIST, trouble, running, pad, fingers, sounding, ended, told, copied;
 static volatile unsigned wish;
 
 int game_phase(void) { return GET(phase); }
 int game_trouble(void) { return GET(trouble); }
+int game_copied(void) { return GET(copied); }
 int game_has_sound(void) { return GET(sounding); }
 void game_leave(void) { SET(wish, WISH_LEAVE); }
 void game_reset(void) { SET(wish, WISH_RESET); }
 void game_run(int on) { SET(running, on); }
 void game_pad(int bits, int n) { SET(pad, bits & 0xFF); if (n > GET(fingers)) SET(fingers, n); }
 
-/* ---- the games on the sticks. Names are never logged: other apps can read the log. ---- */
-enum { GAMES = 2000, FOLDERS = 500 };
-typedef struct { wchar_t path[260]; unsigned short name, stick; } Found;                                                  /* where the name and the part after \UH1\ begin */
+/* ---- the games on the sticks, and those that were copied to the unit: data\games\. Names are never logged: other apps can read the log. ---- */
+enum { GAMES = 2000, FOLDERS = 500, DEEP = 6 };
+typedef struct { wchar_t path[260]; unsigned short name, stick; DWORD size; int here; } Found;                            /* where the name and the part after \UH1\ begin; here: on the unit */
 static Found games[GAMES];
 static unsigned short order[GAMES];
+static wchar_t library[260];                             /* data\games\ */
 static int count, more;                                  /* more: not all have room */
 static unsigned list_number;
 static wchar_t text[1 << 18];
@@ -36,8 +38,18 @@ const wchar_t *game_list(void) { return GET(told) ? text : 0; }
 void game_list_taken(void) { SET(told, 0); }
 
 static int low(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
-static int less(const Found *a, const Found *b)
+/* is `kept` the name that copy() gives to `name`: the same, or with a number before .nes? */
+static int copy_of(const wchar_t *kept, const wchar_t *name)
 {
+  size_t stem = ihu_wcslen(name) - 4;
+  for (size_t i = 0; i < stem; i++) if (low(kept[i]) != low(name[i])) return 0;           /* ends at a shorter one's 0 too */
+  kept += stem;
+  if (*kept == ' ' && kept[1] >= '1' && kept[1] <= '9') for (kept++; *kept >= '0' && *kept <= '9'; kept++) {}
+  return *kept == '.' && ihu_wcslen(kept) == 4;
+}
+static int less(const Found *a, const Found *b)          /* the unit's own come first */
+{
+  if (a->here != b->here) return a->here;
   const wchar_t *p = a->path + a->name, *q = b->path + b->name;
   while (*p && low(*p) == low(*q)) { p++; q++; }
   return low(*p) < low(*q);
@@ -50,10 +62,18 @@ static int is_game(const WIN32_FIND_DATAW *f)
          e[0] == '.' && low(e[1]) == 'n' && low(e[2]) == 'e' && low(e[3]) == 's';
 }
 
-static wchar_t folders[FOLDERS][260];
+/* the same game is not listed twice: the unit's copy is there without the stick */
+static int is_here(const WIN32_FIND_DATAW *f)
+{
+  for (int i = 0; i < count && games[i].here; i++)
+    if (games[i].size == f->nFileSizeLow && copy_of(games[i].path + games[i].name, f->cFileName)) return 1;
+  return 0;
+}
+
+static struct { wchar_t path[260]; int deep; } folders[FOLDERS];
 static int folder_count;
-/* dir: with \ at the end. Its games, and at the first level its folders too */
-static void look_into(const wchar_t *dir, unsigned stick, int first)
+/* dir: with \ at the end. Its games; deep: how many folders it lies in, or -1 for the unit's own, of which no folders are wanted */
+static void look_into(const wchar_t *dir, unsigned stick, int deep)
 {
   WIN32_FIND_DATAW f;
   wchar_t pattern[300];
@@ -65,14 +85,18 @@ static void look_into(const wchar_t *dir, unsigned stick, int first)
     size_t m = ihu_wcslen(f.cFileName);
     if (n + m > 256 || GET(wish) == WISH_END) continue;
     if (is_game(&f)) {
+      if (deep >= 0 && is_here(&f)) continue;
       if (count == GAMES) { more = 1; break; }
       Found *g = &games[count++];
       wsprintfW(g->path, L"%s%s", dir, f.cFileName);
       g->name = (unsigned short)n;
       g->stick = (unsigned short)stick;
-    } else if (first && f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY && f.cFileName[0] != '.') {
+      g->size = f.nFileSizeLow;
+      g->here = deep < 0;
+    } else if (deep >= 0 && deep < DEEP && f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY && f.cFileName[0] != '.') {
       if (folder_count == FOLDERS) { more = 1; continue; }
-      wsprintfW(folders[folder_count++], L"%s%s\\", dir, f.cFileName);
+      folders[folder_count].deep = deep + 1;
+      wsprintfW(folders[folder_count++].path, L"%s%s\\", dir, f.cFileName);
     }
   } while (FindNextFileW(h, &f));
   FindClose(h);
@@ -94,8 +118,8 @@ static unsigned sticks(int look)
     wsprintfW(dir, L"\\%s\\", f.cFileName);
     unsigned stick = (unsigned)ihu_wcslen(dir);
     folder_count = 0;
-    look_into(dir, stick, 1);
-    for (int i = 0; i < folder_count; i++) look_into(folders[i], stick, 0);
+    look_into(dir, stick, 0);
+    for (int i = 0; i < folder_count && GET(wish) != WISH_END; i++) look_into(folders[i].path, stick, folders[i].deep);   /* it grows meanwhile: the upper ones come first */
   } while (FindNextFileW(h, &f));
   FindClose(h);
   return sum;
@@ -105,6 +129,8 @@ static unsigned seen;                                    /* sticks() at the last
 static void list(void)
 {
   count = more = 0;
+  look_into(library, (unsigned)ihu_wcslen(library), -1);
+  int own = count;
   unsigned s = seen = sticks(1);
   for (int i = 0; i < count; i++) {
     int k = i;
@@ -115,12 +141,14 @@ static void list(void)
   list_number++;
   size_t o = 24;                                         /* the first line is written last */
   int shown = 0;
-  for (; shown < count && o < sizeof text / 2 - 600; shown++) {
+  for (; shown < count && o < sizeof text / 2 - 620; shown++) {
     const Found *g = &games[order[shown]];
     text[o++] = '\n';
     for (const wchar_t *c = g->path + g->name; c[4]; c++) text[o++] = *c;
     text[o++] = '\t';
     for (int i = g->stick; i < g->name - 1; i++) text[o++] = g->path[i];
+    text[o++] = '\t';
+    text[o++] = g->here ? '1' : '0';
   }
   text[o] = 0;
   if (shown < count) more = 1;
@@ -128,11 +156,28 @@ static void list(void)
   wsprintfW(text, L"%u\t%d", list_number, more);
   o = ihu_wcslen(text);
   while (o < 24) text[o++] = ' ';
-  ihu_log(L"[game] sticks: %s, games: %d%s", s > 1 ? L"yes" : L"none", count, more ? L", and more that have no room" : L"");
+  ihu_log(L"[game] sticks: %s, games: %d, on the unit: %d%s", s > 1 ? L"yes" : L"none", count, own, more ? L", and more that have no room" : L"");
   SET(told, 1);
 }
 
-void game_play(int number, int list_of) { if (number >= 0 && number < GAMES) { SET(trouble, NOTHING); SET(phase, LOADING); SET(wish, WISH_PLAY + (unsigned)list_of * GAMES + (unsigned)number); } }
+static void wish_for(int what, int number, int list_of, int now)
+{
+  if (number < 0 || number >= GAMES) return;
+  SET(trouble, NOTHING);
+  SET(phase, now);
+  SET(wish, WISH_GAME + ((unsigned)list_of * GAMES + (unsigned)number) * KINDS + (unsigned)what);
+}
+void game_play(int number, int list_of) { wish_for(PLAY, number, list_of, LOADING); }
+void game_copy(int number, int list_of)
+{
+  if (GET(phase) != LIST || GET(ended)) return;
+  SET(copied, 0);
+  if (number >= 0) { wish_for(COPY, number, list_of, COPYING); return; }
+  SET(trouble, NOTHING);
+  SET(phase, COPYING);
+  SET(wish, WISH_COPY_ALL);
+}
+void game_remove(int number, int list_of) { if (GET(phase) == LIST && !GET(ended)) wish_for(REMOVE, number, list_of, COPYING); }
 
 /* ---- the picture ---- */
 #define FRESH 4u
@@ -179,18 +224,26 @@ static int refuse(int why, const wchar_t *what, unsigned n)
   return 0;
 }
 
+/* the whole file into `cartridge`; what is wrong, or NOTHING. n: its bytes, or the error's number */
+static int read_file(const wchar_t *path, DWORD *n)
+{
+  DWORD size, got = 0, all = 0;
+  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) { *n = GetLastError(); return UNREADABLE; }
+  size = *n = GetFileSize(f, 0);
+  if (size > LARGEST) { CloseHandle(f); return TOO_LARGE; }
+  if (!(cartridge = ihu_alloc(size + 1))) { CloseHandle(f); return NO_MEMORY; }
+  while (all < size && ReadFile(f, cartridge + all, size - all < 65536 ? size - all : 65536, &got, 0) && got) all += got;
+  if (all < size) { *n = GetLastError(); ihu_free(cartridge); cartridge = 0; }
+  CloseHandle(f);
+  return all < size ? UNREADABLE : NOTHING;
+}
+
 static int insert(const wchar_t *path)
 {
-  DWORD n = 0, got = 0, all = 0;
-  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) return refuse(UNREADABLE, L"it cannot be opened, error", GetLastError());
-  n = GetFileSize(f, 0);
-  if (n > LARGEST) { CloseHandle(f); return refuse(TOO_LARGE, L"bytes:", n); }
-  if (!(cartridge = ihu_alloc(n + 1))) { CloseHandle(f); return refuse(NO_MEMORY, L"no memory for bytes:", n); }
-  while (all < n && ReadFile(f, cartridge + all, n - all < 65536 ? n - all : 65536, &got, 0) && got) all += got;
-  DWORD e = GetLastError();
-  CloseHandle(f);
-  if (all < n) return refuse(UNREADABLE, L"it cannot be read, error", e);
+  DWORD n;
+  int why = read_file(path, &n);
+  if (why) return refuse(why, why == UNREADABLE ? L"it cannot be read, error" : why == TOO_LARGE ? L"bytes:" : L"no memory for bytes:", n);
   unsigned kind = n > 7 ? cartridge[6] >> 4 | (cartridge[7] & 0xF0) : 0;
   if (n > 8 && (cartridge[7] & 0x0C) == 8) kind |= (cartridge[8] & 0x0Fu) << 8;
   nes_err_t err = nes_emu_load_ines(&nes, cartridge, n, 1);
@@ -206,6 +259,78 @@ static int insert(const wchar_t *path)
   SET(trouble, NOTHING);
   SET(phase, GAME);
   return 1;
+}
+
+/* ---- copies on the unit's hard disk, so that the stick can stay at home. Only data\games\ is ever written to, and a copy has its name only once it is whole ---- */
+enum { SPARE_MB = 500 };                                 /* stays free on the disk: the unit's own programs need it too */
+static int write_file(const wchar_t *path, DWORD n)
+{
+  HANDLE core = LoadLibraryW(L"coredll.dll");
+  int (*move)(const wchar_t *, const wchar_t *) = core ? (int (*)(const wchar_t *, const wchar_t *))GetProcAddressW(core, L"MoveFileW") : 0;
+  int (*room)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *) =
+    core ? (int (*)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *))GetProcAddressW(core, L"GetDiskFreeSpaceExW") : 0;
+  unsigned long long left, size, all;
+  wchar_t part[300];
+  DWORD done = 0, put = 0, e = 0;
+  if (room && room(library, &left, &size, &all) && left < ((unsigned long long)SPARE_MB << 20) + n) { ihu_log(L"[copy] no room: %u MB are free", (unsigned)(left >> 20)); return NO_ROOM; }
+  wsprintfW(part, L"%sunfinished", library);
+  HANDLE f = CreateFileW(part, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) { ihu_log(L"[copy] cannot be written: error %u", GetLastError()); return NOT_WRITTEN; }
+  while (done < n && WriteFile(f, cartridge + done, n - done < 65536 ? n - done : 65536, &put, 0) && put) done += put;
+  if (done < n) e = GetLastError();
+  FlushFileBuffers(f);
+  CloseHandle(f);
+  if (done == n && move && move(part, path)) return NOTHING;
+  if (done == n) e = GetLastError();
+  DeleteFileW(part);
+  ihu_log(L"[copy] cannot be written: error %u", e);
+  return e == 112 /* ERROR_DISK_FULL */ ? NO_ROOM : NOT_WRITTEN;
+}
+
+static int copy(const Found *g)
+{
+  wchar_t to[300];
+  WIN32_FIND_DATAW f;
+  DWORD n;
+  const wchar_t *name = g->path + g->name;
+  size_t stem = ihu_wcslen(name) - 4;
+  int why = read_file(g->path, &n);
+  if (why) { ihu_log(L"[copy] not read: %d, %u", why, n); return why; }
+  if (n < 16 || memcmp(cartridge, "NES\x1A", 4)) why = NOT_NES;
+  /* another game may have the name already: then this one gets a number */
+  for (int i = 1; !why; i++) {
+    size_t o = ihu_wcslen(library);
+    memcpy(to, library, o * 2);
+    if (o + stem > 245 || i == 100) { why = NOT_WRITTEN; break; }
+    memcpy(to + o, name, stem * 2);
+    if (i == 1) wsprintfW(to + o + stem, L".nes"); else wsprintfW(to + o + stem, L" %d.nes", i);
+    HANDLE h = FindFirstFileW(to, &f);
+    if (h == INVALID_HANDLE_VALUE) { why = write_file(to, n); break; }
+    FindClose(h);
+    if (f.nFileSizeLow == n) break;                      /* it is there */
+  }
+  ihu_free(cartridge);
+  cartridge = 0;
+  return why;
+}
+
+static void copy_all(void)
+{
+  int of = 0, done = 0, left_out = 0, why = NOTHING;
+  for (int i = 0; i < count; i++) of += !games[i].here;
+  for (int i = 0; i < count; i++) {
+    const Found *g = &games[order[i]];
+    if (g->here) continue;
+    SET(copied, done << 16 | of);
+    if (GET(wish) != WISH_NONE) break;                   /* somebody has had enough */
+    sound_idle();
+    why = copy(g);
+    if (why == NOT_NES || why == TOO_LARGE) { left_out++; why = NOTHING; }
+    if (why) break;
+    done++;
+  }
+  ihu_log(L"[copy] %d of %d, %d of them left out", done, of, left_out);
+  SET(trouble, why ? why : left_out ? LEFT_OUT : NOTHING);
 }
 
 /* ---- what a run in a car is to tell ---- */
@@ -283,6 +408,9 @@ static DWORD work(void *unused)
   rate = 44100;
   if (nes_emu_set_sample_rate(&nes, rate, 0)) { ihu_log(L"[game] no memory"); SET(trouble, NO_MEMORY); SET(ended, 1); return 0; }
   nes_emu_set_pixels(&nes, pixels, nes_emu_buffer_width);
+  wsprintfW(library, L"%sdata\\games", app_folder());
+  CreateDirectoryW(library, 0);
+  wsprintfW(library, L"%sdata\\games\\", app_folder());
   list();
   for (;;) {
     unsigned w = SWAP(wish, WISH_NONE);
@@ -295,13 +423,23 @@ static DWORD work(void *unused)
       SET(phase, LIST);
       list();                                            /* another stick may be in the place of the one before */
     }
-    if (w >= WISH_PLAY) {
-      unsigned number = (w - WISH_PLAY) % GAMES, of = (w - WISH_PLAY) / GAMES;
-      rest();
-      nes_emu_close(&nes);
-      if (cartridge) { ihu_free(cartridge); cartridge = 0; }
-      if (of != list_number || number >= (unsigned)count) refuse(UNREADABLE, L"it is in an older list,", of);
-      else if (!insert(games[order[number]].path) && GET(trouble) == UNREADABLE) list();
+    if (w == WISH_COPY_ALL) { copy_all(); list(); SET(phase, LIST); }
+    if (w >= WISH_GAME) {
+      unsigned what = (w - WISH_GAME) % KINDS, number = (w - WISH_GAME) / KINDS % GAMES, of = (w - WISH_GAME) / KINDS / GAMES;
+      const Found *g = of == list_number && number < (unsigned)count ? &games[order[number]] : 0;
+      if (what == PLAY) {
+        rest();
+        nes_emu_close(&nes);
+        if (cartridge) { ihu_free(cartridge); cartridge = 0; }
+        if (!g) refuse(UNREADABLE, L"it is in an older list,", of);
+        else if (!insert(g->path) && GET(trouble) == UNREADABLE) list();
+      } else {
+        int why = !g ? UNREADABLE : what == COPY ? copy(g) : g->here && !DeleteFileW(g->path) ? NOT_WRITTEN : NOTHING;
+        ihu_log(what == COPY ? L"[copy] one: %d" : L"[copy] removed: %d", why);
+        SET(trouble, why);
+        list();
+        SET(phase, LIST);
+      }
     }
     if (GET(phase) == GAME && GET(running)) { frame(); continue; }
     rest();

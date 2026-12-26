@@ -10,10 +10,13 @@ extern "C" {
 
 /* game.c; all but game_picture and game_thread for the first thread */
 enum { PICTURE_W = 256, PICTURE_H = 224 };               /* of 240 lines: a television did not show the first and last eight, and games leave rubbish there */
-enum { LIST, LOADING, GAME };                            /* game_phase */
-enum { NOTHING, UNREADABLE, TOO_LARGE, NOT_NES, UNSUPPORTED, DAMAGED, NO_MEMORY, NO_THREAD };                            /* game_trouble */
+enum { LIST, LOADING, GAME, COPYING };                   /* game_phase */
+enum { NOTHING, UNREADABLE, TOO_LARGE, NOT_NES, UNSUPPORTED, DAMAGED, NO_MEMORY, NO_THREAD, NO_ROOM = 9, NOT_WRITTEN, LEFT_OUT };   /* game_trouble; 8 is host.cpp's */
 int game_start(void);
 void game_play(int number, int list);                    /* the number in that list */
+void game_copy(int number, int list);                    /* from a stick to the unit; -1: all of them. Whatever is wished next ends it */
+void game_remove(int number, int list);                  /* the unit's copy */
+int game_copied(void);                                   /* done << 16 | of how many */
 void game_leave(void);                                   /* back to the list */
 void game_reset(void);                                   /* the console's button */
 void game_run(int on);                                   /* else it waits */
@@ -21,7 +24,7 @@ void game_pad(int bits, int fingers);                    /* 1 A, 2 B, 4 Select, 
 int game_phase(void);
 int game_trouble(void);
 int game_has_sound(void);
-const wchar_t *game_list(void);                          /* a new list, or 0: its number, then for each game its name and folder, with a tab between; a line each. game_list_taken() when read */
+const wchar_t *game_list(void);                          /* a new list, or 0: its number, then for each game its name, its folder, and 1 if it is on the unit, with tabs between; a line each. game_list_taken() when read */
 void game_list_taken(void);
 int game_fresh(void);                                    /* there is a picture that was not drawn */
 const unsigned short *game_picture(int *fresh);          /* RGB565; 0 before the first */
@@ -49,6 +52,7 @@ int car_drives(void);                                    /* -1 not known, 0 no, 
 /* host.cpp. A question to the car that no unit has answered yet may end the program. It is written down before; after two that did, this version does not ask again. */
 int risk_begins(const wchar_t *what);                    /* 0: do not */
 void risk_over(const wchar_t *what);
+const wchar_t *app_folder(void);                         /* with \ at the end; data\ in it is ours to write */
 #ifdef __cplusplus
 }
 #endif
