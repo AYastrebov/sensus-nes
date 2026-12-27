@@ -38,14 +38,32 @@ const wchar_t *game_list(void) { return GET(told) ? text : 0; }
 void game_list_taken(void) { SET(told, 0); }
 
 static int low(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
-/* is `kept` the name that copy() gives to `name`: the same, or with a number before .nes? */
+/* Is `kept` the name that copy() gives to `name`? 1: the same; 2: with a number before .nes, which another game may have by itself ("Ninja 2") */
 static int copy_of(const wchar_t *kept, const wchar_t *name)
 {
   size_t stem = ihu_wcslen(name) - 4;
+  int numbered = 0;
   for (size_t i = 0; i < stem; i++) if (low(kept[i]) != low(name[i])) return 0;           /* ends at a shorter one's 0 too */
   kept += stem;
-  if (*kept == ' ' && kept[1] >= '1' && kept[1] <= '9') for (kept++; *kept >= '0' && *kept <= '9'; kept++) {}
-  return *kept == '.' && ihu_wcslen(kept) == 4;
+  if (*kept == ' ' && kept[1] >= '1' && kept[1] <= '9') for (kept++, numbered = 1; *kept >= '0' && *kept <= '9'; kept++) {}
+  return *kept == '.' && ihu_wcslen(kept) == 4 ? 1 + numbered : 0;
+}
+/* byte for byte. One that cannot be read is another one: then a game is in the list twice, never missing */
+static int same_bytes(const wchar_t *a, const wchar_t *b)
+{
+  static BYTE one[2][16384];                             /* the second thread only */
+  DWORD n = 0, m = 0;
+  int same = 0;
+  HANDLE f = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  HANDLE g = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f != INVALID_HANDLE_VALUE && g != INVALID_HANDLE_VALUE)
+    for (;;) {
+      if (!ReadFile(f, one[0], sizeof one[0], &n, 0) || !ReadFile(g, one[1], sizeof one[1], &m, 0) || n != m || memcmp(one[0], one[1], n)) break;
+      if (n < sizeof one[0]) { same = 1; break; }        /* the sizes are the same: both end here */
+    }
+  if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+  if (g != INVALID_HANDLE_VALUE) CloseHandle(g);
+  return same;
 }
 static int less(const Found *a, const Found *b)          /* the unit's own come first */
 {
@@ -62,11 +80,19 @@ static int is_game(const WIN32_FIND_DATAW *f)
          e[0] == '.' && low(e[1]) == 'n' && low(e[2]) == 'e' && low(e[3]) == 's';
 }
 
-/* the same game is not listed twice: the unit's copy is there without the stick */
-static int is_here(const WIN32_FIND_DATAW *f)
+/* The same game is not listed twice: the unit's copy is there without the stick. A name and a size say so; where the unit's name has a number more,
+ * only the bytes do, since the games of one kind of cartridge are of one size and "Ninja 2" is no copy of "Ninja". dir: with \ at the end */
+static int is_here(const wchar_t *dir, const WIN32_FIND_DATAW *f)
 {
-  for (int i = 0; i < count && games[i].here; i++)
-    if (games[i].size == f->nFileSizeLow && copy_of(games[i].path + games[i].name, f->cFileName)) return 1;
+  for (int i = 0; i < count && games[i].here; i++) {
+    int how = games[i].size == f->nFileSizeLow ? copy_of(games[i].path + games[i].name, f->cFileName) : 0;
+    if (how == 2) {
+      wchar_t path[300];
+      wsprintfW(path, L"%s%s", dir, f->cFileName);
+      how = same_bytes(games[i].path, path);
+    }
+    if (how) return 1;
+  }
   return 0;
 }
 
@@ -85,7 +111,7 @@ static void look_into(const wchar_t *dir, unsigned stick, int deep)
     size_t m = ihu_wcslen(f.cFileName);
     if (n + m > 256 || GET(wish) == WISH_END) continue;
     if (is_game(&f)) {
-      if (deep >= 0 && is_here(&f)) continue;
+      if (deep >= 0 && is_here(dir, &f)) continue;
       if (count == GAMES) { more = 1; break; }
       Found *g = &games[count++];
       wsprintfW(g->path, L"%s%s", dir, f.cFileName);
@@ -307,7 +333,7 @@ static int copy(const Found *g)
     HANDLE h = FindFirstFileW(to, &f);
     if (h == INVALID_HANDLE_VALUE) { why = write_file(to, n); break; }
     FindClose(h);
-    if (f.nFileSizeLow == n) break;                      /* it is there */
+    if (f.nFileSizeLow == n && same_bytes(to, g->path)) break;   /* it is there. The size alone does not say so: the games of one kind of cartridge share it */
   }
   ihu_free(cartridge);
   cartridge = 0;

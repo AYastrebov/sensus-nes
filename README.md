@@ -57,7 +57,7 @@ On Linux, with clang, lld, llvm, make, Python 3 and uv:
 ```sh
 make -C ../../OpenIHU/sdk libs     # once
 make                               # build/pkg, the package
-make test                          # 41 PASS lines, about a minute; ONLY="page a9" for some
+make test                          # 42 PASS lines, about a minute; ONLY="page a9" for some
 make dist                          # the package as a zip
 ```
 

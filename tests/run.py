@@ -219,6 +219,20 @@ def copy_all():
     return bad
 
 
+def sequel():
+    """Games of one kind of cartridge are of one size. The unit's "Ninja 2" does not hide the stick's "Ninja", and a third "ninja" of that size gets a name of its own"""
+    good = cartridge()
+    a, b, c = (good[:-1] + bytes([i]) for i in (1, 2, 3))
+    def more(root):
+        (root / 'UH10/Other').mkdir()
+        (root / 'UH10/Ninja.nes').write_bytes(a); (root / 'UH10/Ninja 2.nes').write_bytes(b); (root / 'UH10/Other/ninja.nes').write_bytes(c)
+        if root.name == 'root': (root / 'HDD3/Qt/0x000000BB/data/games').mkdir(); (root / 'HDD3/Qt/0x000000BB/data/games/Ninja 2.nes').write_bytes(b)
+    bad, there = copies('sequel', '--state 0.3,3 --signal 1.5,copy,-1,1 --exit-after 5', ['games: 8, on the unit: 1', '[copy] 7 of 7, 1 of them left out', 'games: 8, on the unit: 7'], more=more)
+    ninjas = {k.lower(): v for k, v in there.items() if k.lower().startswith('ninja')}
+    if sorted(ninjas) != ['ninja 2.nes', 'ninja 3.nes', 'ninja.nes'] or ninjas.get('ninja 2.nes') != b or sorted(ninjas.values()) != [a, b, c]: bad.append(f'on the unit: {sorted(there)}')
+    return bad
+
+
 def copy_stop():
     """somebody has had enough"""
     def more(root):
@@ -378,7 +392,7 @@ def page():
     return bad + [t for t in said if 'Injection of parameters' not in t]          # Qt 5.1 knows no other way
 
 
-PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
+PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'sequel': sequel, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
          'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'logs': lambda: ihu_logs.check(pkg, out / 'logs'), 'page': page}
 names = sys.argv[3:] or list(PARTS)
 shutil.rmtree(out, ignore_errors=True)
