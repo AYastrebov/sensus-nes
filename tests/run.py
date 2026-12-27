@@ -79,6 +79,11 @@ SCENES = {
     # two starts that ended in a question to the car: it is not asked again
     'asked': (PLAY + '--signal 2.5,act,5 --exit-after 4', 0, ['twice while it asked about driving', 'gets asking 2', 'twice while it asked about sound', 'sound opens on device any'], ['listens for driving'], {}),
     'asked-once': (PLAY + '--exit-after 3', 0, ['listens for driving: 1', 'sound opens on device 44'], ['twice'], {}),
+    # a unit that is not of the 3.2's kind: the car is not asked, for driving or for its sound, until somebody lets the app try
+    'ihu-30': ('--unit 3.0 ' + PLAY + '--signal 2.5,act,5 --exit-after 4', 0, ['[unit] IHU 3.0', 'gets unit 30', 'gets carCalls 0', 'it is not asked whether it drives', 'gets asking 2', 'goes on', 'the car is not asked for its music output', 'sound opens on device any'], ['listens for driving', 'music output is asked for'], {}),
+    'ihu-unknown': ('--unit none ' + PLAY + '--signal 2.5,act,5 --exit-after 4', 0, ['[unit] not known', 'gets unit 0', 'it is not asked whether it drives', 'sound opens on device any'], ['listens for driving', 'music output is asked for'], {}),
+    'ihu-30-tried': ('--unit 3.0 --state 0.3,3 --signal 0.6,act,7 --signal 1,play,1,1 --exit-after 3', 0, ['the user lets it try', 'gets carCalls 1', 'listens for driving: 1', 'sound opens on device 44'], ['it is not asked whether'], {}),
+    'ihu-30-left': ('--unit 3.0 --state 0.3,3 --signal 0.6,act,7 --signal 0.8,act,8 --signal 1,play,1,1 --signal 2.5,act,5 --exit-after 4', 0, ['the user lets it try', 'the user leaves out', 'it is not asked whether it drives'], ['listens for driving'], {}),
 }
 
 
@@ -332,6 +337,11 @@ def page():
     put(phase=0, trouble=4); expect('trouble', find('note').property('text'), 'This kind of cartridge is not supported'); shot('full-trouble')
     row(0); put(trouble=0); expect('trouble was read', find('note').property('text'), ''); told()
     put(driving=1); row(0); expect('not while driving', told(), []); shot('full-driving'); put(driving=0)
+    # another unit than a 3.2: the page says what is left out, and has the button to try it
+    expect('nothing of it on a 3.2', seen('otherUnit'), False)
+    put(unit=30, carCalls=0); expect('an IHU 3.0', seen('otherUnit'), True); shot('full-ihu30')
+    tap('tryCar'); expect('try them', told(), [('act', 7)]); put(carCalls=1); tap('tryCar'); expect('leave them out', told(), [('act', 8)])
+    put(unit=32, carCalls=1)
 
     # copies
     def button(i): return QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(660, int(r.y()) + 80 * i + 40))

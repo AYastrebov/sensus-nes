@@ -2,6 +2,13 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
+## Not released
+
+Simulator only.
+
+- The log says which unit it is, an IHU 3.0 or one of the 3.2's kind, by the display driver in its Windows.
+- On a unit that is not of the 3.2's kind, the app does not ask the car whether it drives, or for its music output: both calls were only read in a 3.2's firmware. It asks you whether the car is parked, as where the car says nothing, and plays on the unit's default sound output. The list says so, and **Try them** lets the app ask the car after all; **Leave out** takes that back.
+
 ## 0.1.2-beta, 2026-12-27
 
 Simulator only.

@@ -16,7 +16,9 @@ static int state;                                        /* 0 not asked, 1 liste
 
 void car_listen(void)
 {
-  if (state || !risk_begins(L"driving")) return;
+  if (state) return;
+  if (!unit_car_calls()) { state = 2; ihu_log(L"[car] not a unit of the 3.2's kind: it is not asked whether it drives"); return; }
+  if (!risk_begins(L"driving")) return;
   state = 2;
   HANDLE m = LoadLibraryW(L"QtVictoriaIF.dll");
   if (!m) ihu_log(L"[car] QtVictoriaIF.dll: error %u", GetLastError());

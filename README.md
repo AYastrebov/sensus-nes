@@ -30,6 +30,8 @@ The game waits while the app is a small tile or hidden, and as soon as the unit 
 
 During a game it has the car's music output, so the radio stops; in a pause the output is given back. If another source takes the sound, the game goes on without.
 
+**On an IHU 3.0**, or a unit the app does not know, it does not ask the car whether it drives or for its music output: those calls were only read in the firmware of a 3.2. It asks you each time whether the car is parked, and plays on the unit's default sound output, which may not be heard. The list says so at its foot; **Try them** there lets the app ask the car as on a 3.2, at the latest from its next start. Nobody has tried either way in a car. This is in the source only: no released version has it yet.
+
 ## What this first version does not do
 
 - **Nothing is kept**: no saved places, and no battery of a cartridge. A game begins anew each time.

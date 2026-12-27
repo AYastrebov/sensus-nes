@@ -22,6 +22,8 @@ Item {
     property int asking: 0                  // 1 the car is asked whether it drives, 2 it says nothing: a person is asked
     property int mouseOnly: 0               // 1: this unit reports a finger as a mouse
     property int sound: 0
+    property int unit: 32                   // 30: an IHU 3.0, 0: not known. Then the driving signal and the car's sound are left out,
+    property int carCalls: 1                // unless somebody lets the app try them
     property int trouble: 0
     property int copied: 0                  // of toCopy, while all are copied
     property int toCopy: 0
@@ -152,7 +154,7 @@ Item {
             ListView {
                 id: list
                 objectName: "rows"
-                anchors.top: head.bottom; anchors.bottom: parent.bottom
+                anchors.top: head.bottom; anchors.bottom: other.visible ? other.top : parent.bottom
                 width: parent.width
                 clip: true
                 model: root.rows.length
@@ -184,6 +186,29 @@ Item {
                             else root.removing = index;
                         }
                     }
+                }
+            }
+            // a unit that is not of the 3.2's kind: what was only read in a 3.2's firmware is left out until somebody says otherwise
+            Rectangle {
+                id: other
+                objectName: "otherUnit"
+                visible: root.unit !== 32 && root.phase === 0
+                anchors.bottom: parent.bottom
+                width: parent.width; height: 96
+                color: "#2a2416"
+                Text {
+                    x: 20; width: parent.width - 250; anchors.verticalCenter: parent.verticalCenter
+                    wrapMode: Text.Wrap; color: "#e8d9b0"; font.pixelSize: 20
+                    text: (root.unit === 30 ? "This is an IHU 3.0. " : "This unit is not known. ") + (root.carCalls
+                        ? "The app asks the car whether it drives and for its sound, as on a 3.2. Nobody has tried that here."
+                        : "The app does not ask the car whether it drives, or for its sound: that was only tried for a 3.2.")
+                }
+                Button {
+                    objectName: "tryCar"
+                    anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 210
+                    live: root.still
+                    label: root.carCalls ? "Leave out" : "Try them"; base: "#5a4a1c"
+                    onTapped: root.act(root.carCalls ? 8 : 7)
                 }
             }
             Text {

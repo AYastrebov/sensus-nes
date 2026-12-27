@@ -51,6 +51,7 @@ static void find(void)
   *(void **)&w_prepare = get(m, L"waveOutPrepareHeader"); *(void **)&w_unprepare = get(m, L"waveOutUnprepareHeader"); *(void **)&w_write = get(m, L"waveOutWrite");
   ready = w_open && w_close && w_reset && w_prepare && w_unprepare && w_write ? 1 : 2;
   if (ready == 2) return;
+  if (!unit_car_calls()) { ihu_log(L"[sound] not a unit of the 3.2's kind: the car is not asked for its music output"); return; }
   if (!(m = LoadLibraryW(L"QtVictoriaIF.dll"))) { ihu_log(L"[sound] QtVictoriaIF.dll: error %u, there is nobody to ask", GetLastError()); return; }
   void *(*o)(void), *(*w)(void); int (*listen)(void *, const void *);
   *(void **)&o = get(m, L"?GetInstance@QVICIFResourceStat@@SAPAV1@XZ");

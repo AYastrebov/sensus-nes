@@ -5,7 +5,7 @@
 #include "tile.h"
 #include "app.h"
 
-enum { PAUSE = 1, GO_ON, LEAVE, RESET, PARKED, NOT_PARKED, PLAY };               /* main.qml has all but the last */
+enum { PAUSE = 1, GO_ON, LEAVE, RESET, PARKED, NOT_PARKED, TRY_CAR, NO_CAR, PLAY };   /* main.qml has all but the last */
 static bool paused, driving, running, drawable = true;
 static int page = -1, trouble, copied;                   /* what main.qml was told last */
 static int mouse_only = -1;                              /* -1 not known */
@@ -37,6 +37,8 @@ extern "C" void page_act(int what)
   if (what == GO_ON || what == RESET) want(what);
   if (what == LEAVE) { forget(); game_leave(); }
   if (what == NOT_PARKED) forget();
+  /* on a unit that is not of the 3.2's kind. What has been asked in this run stays so: the rest is for the next start */
+  if ((what == TRY_CAR || what == NO_CAR) && game_phase() == LIST && unit_allow(what == TRY_CAR)) set("carCalls", unit_car_calls());
   if (what == PARKED && wanted && car_drives() < 0) { ihu_log(L"[car] says nothing of driving; somebody says that it is parked"); go(); }
   decide();
 }
@@ -137,7 +139,7 @@ static void put_picture()
 
 /* ---- the moments (tile.h) ---- */
 
-extern "C" void on_start(void) { drawable = screen_load(); game_start(); }
+extern "C" void on_start(void) { set("unit", unit_kind()); set("carCalls", unit_car_calls()); drawable = screen_load(); game_start(); }
 extern "C" void on_draw(void) { screen_draw(); }
 extern "C" void on_frame(void) { if (running) redraw(); }
 extern "C" void on_fast(void) { if (running) redraw(); }
