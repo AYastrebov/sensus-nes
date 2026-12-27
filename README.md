@@ -14,8 +14,6 @@ The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian 
 
 ## How to use it
 
-It is on the `beta` branch of [sensus-apps](https://github.com/AYastrebov/sensus-apps#install), for Homebrew.
-
 1. Put `.nes` files that you may use on a USB stick, at its top or in folders, up to six deep. Unpack zip files first.
 2. Open **NES Player** and tap a game. It goes to full screen, for the pad needs the room.
 3. **Copy** beside a game, or **Copy all** in full screen, puts it on the unit's hard disk: from then on it is there without the stick. **Remove** deletes that copy, never a file on a stick.
@@ -49,6 +47,13 @@ After a few minutes of play, the log says it: `NESPlayer.log` on a USB stick, or
 | Does it know that the car drives? | `[car] listens for driving: 1`, then `[car] drives`; `says nothing of driving` if not |
 | How does the unit report a finger? | `fingers come as touches`, or `as a mouse`: then only one at a time |
 | Does the radio come back in a pause? | `the output is given back: 1`, and listen |
+
+## Install
+
+With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**. Then **Apps**, **NES Player**, **Install**, while parked. It is listed for the IHU 3.2.
+It has no games in it: you need `.nes` files that you may use, on a USB stick.
+The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes; there is no file for a USB stick. [What changed in each version](CHANGELOG.md).
+Read [what to know first](https://github.com/AYastrebov/sensus-apps#readme), above all with an IHU 3.0 or 3.1.
 
 ## Building
 
