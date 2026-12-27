@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-/* game.c; all but game_picture and game_thread for the first thread */
+/* game.c; all but game_picture and game_thread for the first thread. It also keeps what a game is to keep, in data\saves: nobody else has to ask for that */
 enum { PICTURE_W = 256, PICTURE_H = 224 };               /* of 240 lines: a television did not show the first and last eight, and games leave rubbish there */
 enum { LIST, LOADING, GAME, COPYING };                   /* game_phase */
 enum { NOTHING, UNREADABLE, TOO_LARGE, NOT_NES, UNSUPPORTED, DAMAGED, NO_MEMORY, NO_THREAD, NO_ROOM = 9, NOT_WRITTEN, LEFT_OUT };   /* game_trouble; 8 is play.cpp's */

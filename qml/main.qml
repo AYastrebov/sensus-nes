@@ -336,7 +336,7 @@ Item {
                 Button { objectName: "reset"; width: 200; live: !root.driving; label: "Reset"; onTapped: root.act(4) }
                 Button { objectName: "goOn"; width: 200; live: !root.driving; label: "Go on"; base: "#1f7f48"; onTapped: root.act(2) }
             }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "This version does not keep your place in a game"; color: "#a0a0a0"; font.pixelSize: 22 }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; objectName: "kept"; text: "Your place is kept: the game goes on from here next time"; color: "#a0a0a0"; font.pixelSize: 22 }
         }
 
         // ---- is the car parked? Under the picture of a game, which would cover it ----

@@ -220,7 +220,7 @@ const unsigned short *game_picture(int *fresh)
 }
 
 /* ---- the console ---- */
-enum { LARGEST = 8 << 20, EVERY = 600 };
+enum { LARGEST = 8 << 20, KEPT_LARGEST = 1 << 20, EVERY = 600 };
 static nes_emu_t nes;
 static unsigned char pixels[nes_emu_buffer_width * (nes_emu_image_height + 8)];
 static short sound[2048 * 2];
@@ -265,6 +265,107 @@ static int read_file(const wchar_t *path, DWORD *n)
   return all < size ? UNREADABLE : NOTHING;
 }
 
+/* ---- a whole file or none: it has its name only once it is on the disk. Only data\games\ and data\saves\ are ever written to ---- */
+enum { SPARE_MB = 500 };                                 /* stays free on the disk: the unit's own programs need it too */
+static int put_file(const wchar_t *who, const wchar_t *part, const wchar_t *path, const BYTE *bytes, DWORD n, int anew)
+{
+  HANDLE core = LoadLibraryW(L"coredll.dll");
+  int (*move)(const wchar_t *, const wchar_t *) = core ? (int (*)(const wchar_t *, const wchar_t *))GetProcAddressW(core, L"MoveFileW") : 0;
+  int (*room)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *) =
+    core ? (int (*)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *))GetProcAddressW(core, L"GetDiskFreeSpaceExW") : 0;
+  unsigned long long left, size, all;
+  DWORD done = 0, put = 0, e = 0;
+  if (room && room(library, &left, &size, &all) && left < ((unsigned long long)SPARE_MB << 20) + n) { ihu_log(L"[%s] no room: %u MB are free", who, (unsigned)(left >> 20)); return NO_ROOM; }
+  HANDLE f = CreateFileW(part, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) { ihu_log(L"[%s] cannot be written: error %u", who, GetLastError()); return NOT_WRITTEN; }
+  while (done < n && WriteFile(f, bytes + done, n - done < 65536 ? n - done : 65536, &put, 0) && put) done += put;
+  if (done < n) e = GetLastError();
+  FlushFileBuffers(f);
+  CloseHandle(f);
+  if (done == n && anew) DeleteFileW(path);              /* Windows CE moves nothing onto a file that is there. Between the two, `part` is the whole one: read_kept() */
+  if (done == n && move && move(part, path)) return NOTHING;
+  if (done == n) e = GetLastError();
+  DeleteFileW(part);
+  ihu_log(L"[%s] cannot be written: error %u", who, e);
+  return e == 112 /* ERROR_DISK_FULL */ ? NO_ROOM : NOT_WRITTEN;
+}
+
+/* ---- what a game keeps: the memory that a battery kept in its cartridge, and the place it was left at. data\saves\ has both, under a number made of the
+ * game's bytes: so the copy on the unit and the one on a stick share them, and no file there has the name of a game ---- */
+static wchar_t saves[260];                               /* data\saves\ */
+static unsigned game_sum, game_bytes;
+static BYTE battery[sizeof nes.emu.extra_ram];           /* as it was written last */
+static int battery_size;                                 /* 0: this cartridge has none */
+
+static void kept_name(wchar_t *path, const wchar_t *kind, int unfinished)
+{
+  wsprintfW(path, L"%s%08x-%x.%s%s", saves, game_sum, game_bytes, kind, unfinished ? L".new" : L"");
+}
+/* a kept file, whole, or 0. The unfinished one counts where the other is missing: it was whole before that one was deleted */
+static BYTE *read_kept(const wchar_t *kind, DWORD *n)
+{
+  for (int i = 0; i < 2; i++) {
+    wchar_t path[320];
+    DWORD got = 0, all = 0;
+    kept_name(path, kind, i);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE) continue;
+    DWORD size = GetFileSize(f, 0);
+    BYTE *b = size && size <= KEPT_LARGEST ? ihu_alloc(size) : 0;
+    while (b && all < size && ReadFile(f, b + all, size - all, &got, 0) && got) all += got;
+    CloseHandle(f);
+    if (b && all == size) { *n = size; return b; }
+    if (b) ihu_free(b);
+  }
+  return 0;
+}
+static void keep(const wchar_t *kind, const BYTE *bytes, DWORD n)
+{
+  wchar_t part[320], path[320];
+  kept_name(part, kind, 1);
+  kept_name(path, kind, 0);
+  int why = put_file(L"keep", part, path, bytes, n, 1);
+  ihu_log(L"[keep] %s, %u bytes: %d (0 is good)", kind, n, why);
+}
+
+/* the battery's memory, if it is not what the file has */
+static void keep_battery(void)
+{
+  if (!battery_size || !memcmp(battery, nes_emu_high_mem(&nes), (size_t)battery_size)) return;
+  memcpy(battery, nes_emu_high_mem(&nes), (size_t)battery_size);
+  keep(L"battery", battery, (DWORD)battery_size);
+}
+/* where the game is now: all of the console */
+static void keep_place(void)
+{
+  size_t n = nes_emu_save_state(&nes, 0, 0);
+  BYTE *b = n && n <= KEPT_LARGEST ? ihu_alloc(n) : 0;
+  if (b && nes_emu_save_state(&nes, b, n) == n) keep(L"place", b, (DWORD)n);
+  else ihu_log(L"[keep] the place cannot be kept: %u bytes", (unsigned)n);
+  if (b) ihu_free(b);
+}
+/* a game has just been put in: it gets what was kept of it. A place that this emulator cannot read is left alone, and the game begins anew */
+static void take_up(DWORD n)
+{
+  DWORD size = 0;
+  BYTE *b;
+  game_sum = 2166136261u; game_bytes = n;
+  for (DWORD i = 0; i < n; i++) game_sum = (game_sum ^ cartridge[i]) * 16777619u;
+  battery_size = nes_emu_has_battery_ram(&nes) ? (int)nes_emu_battery_ram_size(&nes) : 0;
+  b = battery_size ? read_kept(L"battery", &size) : 0;
+  if (b && size == (DWORD)battery_size) {
+    if (nes_core_saves_extra_ram(&nes.emu)) memcpy(nes_emu_high_mem(&nes), b, size); else nes_emu_load_battery_ram(&nes, b, size);
+  } else if (battery_size) nes_emu_reset(&nes, 1, 1);    /* else it would have what the game before left there */
+  if (battery_size) ihu_log(L"[keep] the battery's memory is back: %d", b && size == (DWORD)battery_size);
+  if (b) ihu_free(b);
+  if (battery_size) memcpy(battery, nes_emu_high_mem(&nes), (size_t)battery_size);
+  if ((b = read_kept(L"place", &size))) {
+    nes_err_t err = nes_emu_load_state(&nes, b, size);
+    ihu_log(L"[keep] the game goes on where it was left: %d", !err);
+    ihu_free(b);
+  }
+}
+
 static int insert(const wchar_t *path)
 {
   DWORD n;
@@ -280,6 +381,7 @@ static int insert(const wchar_t *path)
     return refuse(NO_MEMORY, L"the emulator refuses it, bytes:", n);
   }
   ihu_log(L"[game] a cartridge of kind %u, %u bytes, battery: %d", kind, n, nes_emu_has_battery_ram(&nes) != 0);
+  take_up(n);
   SET(pictured, 0);
   __atomic_and_fetch(&newest, 3, __ATOMIC_SEQ_CST);
   SET(trouble, NOTHING);
@@ -287,30 +389,12 @@ static int insert(const wchar_t *path)
   return 1;
 }
 
-/* ---- copies on the unit's hard disk, so that the stick can stay at home. Only data\games\ is ever written to, and a copy has its name only once it is whole ---- */
-enum { SPARE_MB = 500 };                                 /* stays free on the disk: the unit's own programs need it too */
+/* ---- copies on the unit's hard disk, so that the stick can stay at home ---- */
 static int write_file(const wchar_t *path, DWORD n)
 {
-  HANDLE core = LoadLibraryW(L"coredll.dll");
-  int (*move)(const wchar_t *, const wchar_t *) = core ? (int (*)(const wchar_t *, const wchar_t *))GetProcAddressW(core, L"MoveFileW") : 0;
-  int (*room)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *) =
-    core ? (int (*)(const wchar_t *, unsigned long long *, unsigned long long *, unsigned long long *))GetProcAddressW(core, L"GetDiskFreeSpaceExW") : 0;
-  unsigned long long left, size, all;
   wchar_t part[300];
-  DWORD done = 0, put = 0, e = 0;
-  if (room && room(library, &left, &size, &all) && left < ((unsigned long long)SPARE_MB << 20) + n) { ihu_log(L"[copy] no room: %u MB are free", (unsigned)(left >> 20)); return NO_ROOM; }
   wsprintfW(part, L"%sunfinished", library);
-  HANDLE f = CreateFileW(part, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) { ihu_log(L"[copy] cannot be written: error %u", GetLastError()); return NOT_WRITTEN; }
-  while (done < n && WriteFile(f, cartridge + done, n - done < 65536 ? n - done : 65536, &put, 0) && put) done += put;
-  if (done < n) e = GetLastError();
-  FlushFileBuffers(f);
-  CloseHandle(f);
-  if (done == n && move && move(part, path)) return NOTHING;
-  if (done == n) e = GetLastError();
-  DeleteFileW(part);
-  ihu_log(L"[copy] cannot be written: error %u", e);
-  return e == 112 /* ERROR_DISK_FULL */ ? NO_ROOM : NOT_WRITTEN;
+  return put_file(L"copy", part, path, cartridge, n, 0);
 }
 
 static int copy(const Found *g)
@@ -409,7 +493,7 @@ static void frame(void)
   frames++;
   if (GET(sounding) && !sound_put(sound, n)) { SET(sounding, 0); clock_start = GetTickCount(); clock_frames = 0; }
   else if (!GET(sounding)) clock_wait();
-  if (frames >= EVERY) tell();
+  if (frames >= EVERY) { tell(); keep_battery(); }       /* every ten seconds, if the game has written to it: the unit may go out without a word */
 }
 
 static void rest(void)
@@ -420,6 +504,8 @@ static void rest(void)
   tell();
   sound_close();
   SET(sounding, 0);
+  keep_battery();                                        /* the car may take the power away while the game waits */
+  keep_place();
 }
 
 static DWORD work(void *unused)
@@ -437,6 +523,9 @@ static DWORD work(void *unused)
   wsprintfW(library, L"%sdata\\games", app_folder());
   CreateDirectoryW(library, 0);
   wsprintfW(library, L"%sdata\\games\\", app_folder());
+  wsprintfW(saves, L"%sdata\\saves", app_folder());
+  CreateDirectoryW(saves, 0);
+  wsprintfW(saves, L"%sdata\\saves\\", app_folder());
   list();
   for (;;) {
     unsigned w = SWAP(wish, WISH_NONE);

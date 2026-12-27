@@ -20,10 +20,16 @@ The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian 
 2. Open **NES Player** and tap a game. It goes to full screen, for the pad needs the room.
 3. **Copy** beside a game, or **Copy all** in full screen, puts it on the unit's hard disk: from then on it is there without the stick. **Remove** deletes that copy, never a file on a stick.
 4. **Pause** has **Go on**, **Reset** (the console's button) and **Other game**.
+5. A game goes on where you left it, the next time you tap it. **Reset** in the pause begins it anew.
 
 A thumb between A and B holds both. The stick may be pulled out once a game runs.
 
 Copies are in `data\games` in the app's folder: updates keep them, removing the app may delete them. 500 MB of the disk stay free. A game with the name and size of one on the unit is listed once.
+
+**What a game keeps** is in `data\saves` beside them, never on a stick: the place you left it at, written at every pause and when the app is made small or closed, and the memory that
+a battery kept in its cartridge (the progress of games like Zelda), written then too and ten seconds after the game has changed it. The copy on the unit and the same file on a stick
+share them. There is one place for each game and no way yet to choose among several. A game that is ended by the unit going out in the middle of play keeps its battery, not its place.
+This is in the source only: no released version has it yet.
 
 The game waits while the app is a small tile or hidden, and as soon as the unit says that the car drives. Afterwards it waits for **Go on**.
 **If the unit does not say whether the car drives, the app asks you each time.** It then cannot stop a game by itself when you set off.
@@ -34,7 +40,7 @@ During a game it has the car's music output, so the radio stops; in a pause the 
 
 ## What this first version does not do
 
-- **Nothing is kept**: no saved places, and no battery of a cartridge. A game begins anew each time.
+- The released versions keep nothing: no place, and no battery of a cartridge. No version has several places to choose from.
 - No second pad, light gun or USB gamepad. Games for European consoles run at the American speed.
 - At most 2000 games are shown; the page says so if there are more.
 - The first and last 8 of the picture's 240 lines are left out, as on a television.
@@ -66,7 +72,7 @@ On Linux, with clang, lld, llvm, make, Python 3 and uv. The view program, the bu
 ```sh
 git clone --recursive https://github.com/AYastrebov/sensus-nes
 make                               # build/pkg, the package
-make test                          # 42 PASS lines, about a minute; ONLY="page a9" for some
+make test                          # 47 PASS lines, about a minute; ONLY="page a9" for some
 make dist                          # the package as a zip
 ```
 

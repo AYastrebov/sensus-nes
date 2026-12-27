@@ -31,7 +31,7 @@ from cartridge import cartridge  # noqa: E402
 CORES = os.cpu_count() or 1
 FAST = CORES >= 8                                       # a small computer cannot play several games at once at their speed: there it is not checked that they are not slow
 VERSION = re.search(r'^VersionName\s*=\s*(\S+)', (APP / 'app.conf').read_text(), re.M)[1]
-BLUE, RED, GREEN, WHITE = (0, 42, 136), (181, 50, 32), (13, 148, 0), (254, 254, 254)
+BLUE, RED, GREEN, WHITE, YELLOW, PURPLE = (0, 42, 136), (181, 50, 32), (13, 148, 0), (254, 254, 254), (189, 190, 0), (164, 24, 206)
 PLAY = '--state 0.3,3 --signal 1,play,1,1 '                # the second in the list: Test Game
 # name -> simulator arguments, exit code, texts in this order in the log, texts not in it, colours of its pictures
 GAME = PLAY + ('--shot 2.5,{out}/blue.png --signal 3,pad,1,1 --shot 3.8,{out}/red.png --signal 4,pad,128,2 --shot 4.8,{out}/green.png --signal 5,pad,9,2 --shot 5.8,{out}/white.png '
@@ -149,10 +149,10 @@ def scene(name):
 
 
 def pictures(name):
-    """of a scene that has been played; in the first thread, where Qt wants to be"""
+    """of a part that has been played; in the first thread, where Qt wants to be"""
     from PySide6.QtGui import QImage
     bad = []
-    for shot, colour in SCENES[name][4].items():
+    for shot, colour in (SCENES[name][4] if name in SCENES else SHOTS.get(name, {})).items():
         im = QImage(str(out / name / f'{shot}.png'))
         # the middle, the four corners of the picture, and beside it: 748 x 572 at 10,56
         for x, y in ((384, 340), (12, 58), (755, 58), (12, 625), (755, 625)):
@@ -274,6 +274,66 @@ def ends():
     return bad
 
 
+SHOTS = {'saves': {'1-select': YELLOW, '1-start': PURPLE, '2-place': PURPLE, '3-battery': YELLOW, '4-battery': YELLOW, '5-other': BLUE, '6-none': BLUE}}
+
+
+def saves():
+    """What a game keeps, over starts of the app on one unit: its place, and what the battery of its cartridge kept. Select is in the battery's memory (yellow), Start only in the
+    console's (purple). The files have no names of games, and nothing of it goes to the stick"""
+    bad, root = [], out / 'saves/root'
+    kept = root / 'HDD3/Qt/0x000000BB/data/saves'
+    stock(root)
+    with_battery, another = cartridge(2, battery=True), cartridge(2, battery=True)[:-1] + b'\1'
+    (root / 'UH10/My Games/Test Game.nes').write_bytes(with_battery)                # the second in the list, as before
+    (root / 'UH10/My Games/Zeta.nes').write_bytes(another)                         # the fifth: another game with a battery
+    before = tree(root / 'UH10')
+    def again(n, args, want, never=()):
+        p = subprocess.run([str(SIM), str(pkg / 'nes.exe'), '--id', '0xBB', '--root', str(root), *(PLAY + args).format(out=out / 'saves').split()], capture_output=True, text=True, timeout=80)
+        log = p.stdout + p.stderr
+        (out / f'saves/log{n}.txt').write_text(log)
+        bad.extend(f'start {n}: {ln}' for ln in log.splitlines() if re.search('PROBLEM|ERROR|NOT |panick', ln))
+        at = 0
+        for t in want:
+            i = log.find(t, at)
+            if i < 0: bad.append(f'start {n}: no {t!r} in the log, or not in its place')
+            else: at = i + len(t)
+        bad.extend(f'start {n}: {t!r} is in the log' for t in never if t in log)
+        return sorted(f.name for f in kept.glob('*'))
+    def files(n, got, *ends):
+        if [f.rsplit('.', 1)[1] for f in got] != list(ends) or any(not re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]+\.(battery|place)', f) for f in got): bad.append(f'start {n}: kept are {got}, not {ends}')
+    def one(kind): return next(kept.glob('*.' + kind))
+    # 1: both are set, and the app is closed in good order
+    got = again(1, '--signal 3,pad,4,1 --signal 3.4,pad,0,0 --shot 4.4,{out}/1-select.png --signal 5,pad,8,1 --signal 5.4,pad,0,0 --shot 6.4,{out}/1-start.png --close-at 7.5',
+                ['battery: 1', "the battery's memory is back: 0", 'goes on', '[game] waits', '[keep] battery, 8192 bytes: 0', '[keep] place, '], ['goes on where'])
+    files(1, got, 'battery', 'place')
+    if got and one('battery').read_bytes()[:1] != b'\xa5': bad.append('the battery has not what the game wrote')
+    # 2: it goes on where it was, without a button; ended as a crash would, in a pause
+    files(2, again(2, '--shot 3,{out}/2-place.png --signal 3.5,act,1 --exit-after 4.5', ["the battery's memory is back: 1", 'goes on where it was left: 1', 'goes on', '[keep] place, '], ['[keep] battery']), 'battery', 'place')
+    # 3: a place that cannot be read: the game begins anew, with its battery; the pause puts a good place there
+    one('place').write_bytes(b'not a place ' * 90)
+    files(3, again(3, '--shot 3,{out}/3-battery.png --signal 3.5,act,1 --exit-after 4.5', ["the battery's memory is back: 1", 'goes on where it was left: 0', 'goes on', '[keep] place, 12'], ['[keep] battery']), 'battery', 'place')
+    # 4: the unit goes out in the middle of a game: the battery was kept ten seconds after the game wrote to it. Of a file that was being written, the whole one is taken
+    shutil.rmtree(kept)
+    files(4, again(4, '--signal 3,pad,4,1 --signal 3.4,pad,0,0 --exit-after 15', ['goes on', '[keep] battery, 8192 bytes: 0'], ['[keep] place', '[game] waits']), 'battery')
+    one('battery').rename(str(one('battery')) + '.new')
+    again('4b', '--shot 3,{out}/4-battery.png --exit-after 4', ["the battery's memory is back: 1", 'goes on'], ['goes on where'])
+    # 5: another game with a battery gets nothing of the first one's, and files of its own
+    got = again(5, '--signal 3,act,1 --signal 3.3,act,3 --signal 4,play,4,2 --shot 6,{out}/5-other.png --signal 6.5,act,1 --exit-after 7.5',
+                ["the battery's memory is back: 1", '[game] waits', "the battery's memory is back: 0", 'goes on', '[keep] place, '], ['goes on where it was left: 1'])
+    if len({f.split('.')[0] for f in got}) != 2: bad.append(f'start 5: two games, but kept are {got}')
+    # 6: a cartridge without a battery keeps its place only; with no room on the disk nothing is kept, and the game is played
+    shutil.rmtree(kept)
+    (root / 'UH10/My Games/Test Game.nes').write_bytes(cartridge())
+    files(6, again(6, '--signal 3,pad,4,1 --signal 3.4,pad,0,0 --signal 4,act,1 --exit-after 5', ['battery: 0', 'goes on', '[keep] place, '], ['[keep] battery', "battery's memory"]), 'place')
+    shutil.rmtree(kept)
+    files(7, again(7, '--free 400 --shot 3,{out}/6-none.png --signal 3.5,act,1 --exit-after 4.5', ['goes on', '[keep] no room: 400 MB', '[keep] place, ']))
+    (root / 'UH10/My Games/Test Game.nes').write_bytes(with_battery)
+    if tree(root / 'UH10') != before: bad.append('something on the stick has changed')
+    for f in (root / 'HDD3/homebrew').rglob('*.log'):
+        if re.search(rb'Test Game|My Games|Zeta', f.read_bytes()): bad.append('the log has the name of a file')
+    return bad
+
+
 def page():
     from PySide6.QtCore import QObject, QPoint, Qt, QUrl, qInstallMessageHandler
     from PySide6.QtGui import QColor, QGuiApplication
@@ -385,7 +445,7 @@ def page():
     expect('the picture is no button', touch(('press', 0, QPoint(300, 300))), []); touch(('release', 0, QPoint(300, 300)))
     # pause with a second finger, while the first holds right: nothing stays held
     touch(('press', 0, right)); expect('pause', [s for s in touch(('move', 0, right), ('press', 1, middle('pause'))) if s[0] == 'act'], [('act', 1)])
-    put(paused=1); told(); expect('nothing is held', item.property('held'), 0); shot('paused')
+    put(paused=1); told(); expect('nothing is held', item.property('held'), 0); shot('paused'); expect('it says that the place is kept', seen('kept'), True)
     touch(('release', 0, right), ('release', 1, middle('pause'))); told()
     for n, what in ('leave', 3), ('reset', 4), ('goOn', 2): tap(n); expect(n, told(), [('act', what)])
     put(driving=1); shot('paused-driving'); tap('goOn'); expect('not while driving', told(), []); expect('it says why', find('why').property('text'), 'You can go on when the car is parked'); put(driving=0)
@@ -403,7 +463,7 @@ def page():
     return bad + [t for t in said if 'Injection of parameters' not in t]          # Qt 5.1 knows no other way
 
 
-PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'sequel': sequel, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
+PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'sequel': sequel, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'saves': saves, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
          'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'logs': lambda: ihu_logs.check(pkg, out / 'logs'), 'page': page}
 names = sys.argv[3:] or list(PARTS)
 shutil.rmtree(out, ignore_errors=True)
@@ -411,7 +471,7 @@ out.mkdir(parents=True)
 with ThreadPoolExecutor(max(2, min(12, CORES * 2 // 3))) as pool:                        # the page last and here: Qt wants the first thread
     waiting = {n: pool.submit(PARTS[n]) for n in names if n != 'page'}
     results = {n: page() for n in names if n == 'page'}
-    results = {n: results[n] if n == 'page' else waiting[n].result() + (pictures(n) if n in SCENES else []) for n in names}
+    results = {n: results[n] if n == 'page' else waiting[n].result() + pictures(n) for n in names}
 for name, bad in results.items():
     print('PASS' if not bad else 'FAIL', name, *bad, sep='  ')
 sys.stdout.flush()

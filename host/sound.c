@@ -76,7 +76,7 @@ int sound_back(void) { return owner && ours && __atomic_exchange_n(&returned, 0,
 
 int sound_open(void)
 {
-  static const DWORD tries[] = { 44100, 48000 };
+  static const DWORD tries[] = { 44100, 48000, 22050 };      /* the last is what SensNES and Doom for Sensus play at, on a 3.2 (their authors say) */
   DWORD device = ANY;
   int e = 0;
   if (!ready) find();
@@ -88,7 +88,7 @@ int sound_open(void)
     __atomic_store_n(&returned, 0, __ATOMIC_SEQ_CST);
     if (!(device_of(media, MUSIC, &device) & 0xff)) device = ANY;
   }
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < 3; i++) {
     Format f = { 1, 2, tries[i], tries[i] * 4, 4, 16, 0 };
     e = w_open(&out, device, &f, 0, 0, 0);
     ihu_log(L"[sound] waveOutOpen, device %d, %u a second: %d (0 is good)", (int)device, tries[i], e);

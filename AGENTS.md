@@ -16,14 +16,15 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `host/play.cpp`: when a game goes on, on Qt's thread; `host/game.c`: the second thread, which reads the sticks and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws the picture in OpenGL over the page; `host/car.c` asks whether the car drives.
 - It has no games and must never get any without a licence that allows it.
 - A game goes on only when the car, or a person who was asked, says that it stands: the tests `drives`, `sets-off` and `silent*` must stay.
-- It writes only to `data\\games` of its own folder, never to a stick but for its log: the tests `keep`, `copy-*` and `sequel` must stay.
+- It writes only to `data\\games` and `data\\saves` of its own folder, never to a stick but for its log: the tests `keep`, `copy-*`, `sequel` and `saves` must stay.
+- What a game keeps (`data\\saves`, in `host/game.c`: `take_up`, `keep_battery`, `keep_place`) is named by a number made of the game's bytes, never by its name. A file there is whole or absent: `put_file` and `read_kept`.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
 
 ## Build and test
 
 ```sh
 git submodule update --init      # once per clone
-make test                        # 42 PASS lines; ONLY="..." for some; pictures in build/test
+make test                        # 47 PASS lines; ONLY="..." for some; pictures in build/test
 make test KIT=../sensus-kit      # against a kit that is being changed
 make run                         # by hand in the simulator
 ```
