@@ -3,6 +3,8 @@
 Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **Beta: it has run in a PC simulator only, not in a car.**
 It is not affiliated with Nintendo, and has no games in it.
 
+**[A short tour is on its page](https://ayastrebov.github.io/sensus-nes/).**
+
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, and only while parked.
 

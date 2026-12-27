@@ -1,0 +1,29 @@
+{
+  "tint": "#ffc9c4", "ink": "#3d0d0a", "accent": "#b02a20",
+  "headline": "Play NES games on your Volvo's Sensus screen, while parked",
+  "lead": "NES Player runs `.nes` files from a USB stick, or copied from one to the unit, with a pad to touch and sound. **There are no games in it.**",
+  "hero": {"image": "images/nes-game.png", "alt": "A game in the upper part of the screen and a pad with a cross, A, B, Select, Start and Pause below"},
+  "does": [
+    "Lists the `.nes` files on a stick, up to six folders deep, and plays one in full screen.",
+    "**Copy** puts a game on the unit's hard disk, **Copy all** every one: then you need the stick no more. **Remove** deletes only that copy, never a file on a stick.",
+    "The pad has a cross, A, B, Select and Start. A thumb between A and B holds both.",
+    "**Pause** has **Go on**, **Reset** and **Other game**."
+  ],
+  "know": [
+    "**No car has run it yet.** It has run in a PC simulator only, so nobody knows yet whether it is fast enough, or whether the sound is heard.",
+    "**Only while parked.** A game waits as soon as the unit says that the car drives. If the unit does not say, the app asks you each time, and cannot stop a game by itself.",
+    "You need `.nes` files that you may use. Unpack zip files first.",
+    "It takes the car's music output during a game, so the radio stops until you pause.",
+    "Nothing is saved yet: a game begins anew each time. No gamepads.",
+    "It does not go online. Its log never has the name of a file."
+  ],
+  "shots": [
+    {"image": "images/nes-list.png", "alt": "The list of games: those on the unit first, then those on a stick, each with a button", "caption": "The games on the unit and on a stick"},
+    {"image": "images/nes-game.png", "alt": "A game with the pad under it", "caption": "A game, with its pad"},
+    {"image": "images/nes-pause.png", "alt": "The pause menu with Go on, Reset and Other game", "caption": "Pause"}
+  ],
+  "shots_note": "The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later); it is not part of the app.",
+  "car": {"3.2": "No report yet", "3.0 and 3.1": "No report yet"},
+  "licence": "GPL 2.0",
+  "credits": "The emulator is [QuickNES](https://github.com/libretro/QuickNES_Core). Not affiliated with Nintendo."
+}

@@ -9,6 +9,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `host/`: the program's side, if any: `page.def` names the page's signals and the function for each; `*.c` and `*.cpp` have those functions and the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...).
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`.
+- `site/page.json`: the texts and pictures of the landing page, which `kit/tools/ihu-site.py` makes with `app.conf` and GitHub serves on each push to `main` (`.github/workflows/pages.yml`). `make site` makes it in `build/site`. Keep it true to the README: what it does, and what has run in a car.
 - **GPL-2.0-only**, because of the emulator. The kit's `host/` is MIT and is used here; nothing of this repository goes back into the kit, and nothing of Slint (GPL-3.0) comes in.
 - `third_party/quicknes`: the emulator, unmodified (`ORIGIN.txt`). Keep it so.
 - `host/play.cpp`: when a game goes on, on Qt's thread; `host/game.c`: the second thread, which reads the sticks and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws the picture in OpenGL over the page; `host/car.c` asks whether the car drives.
