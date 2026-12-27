@@ -1,0 +1,6 @@
+# What main.qml tells the program: a signal of its root, and the function in host/play.cpp that it calls (kit/tools/ihu-slots.py)
+pad(int,int)      page_pad
+play(int,int)     page_play
+act(int)          page_act
+copy(int,int)     page_copy
+remove(int,int)   page_remove

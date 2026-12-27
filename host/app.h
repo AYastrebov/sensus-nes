@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only
- * The parts of the app. Two threads: the first is Qt's (host.cpp, screen.c), the second reads the sticks, plays the game and gives its sound away
+ * The parts of the app. Two threads: the first is Qt's (the kit's tile.cpp, play.cpp, screen.c), the second reads the sticks, plays the game and gives its sound away
  * (game.c, sound.c), so that a sick stick or a sound output that hangs cannot stop the screen. */
 #pragma once
 #include <ihu/ihu.h>
@@ -11,7 +11,7 @@ extern "C" {
 /* game.c; all but game_picture and game_thread for the first thread */
 enum { PICTURE_W = 256, PICTURE_H = 224 };               /* of 240 lines: a television did not show the first and last eight, and games leave rubbish there */
 enum { LIST, LOADING, GAME, COPYING };                   /* game_phase */
-enum { NOTHING, UNREADABLE, TOO_LARGE, NOT_NES, UNSUPPORTED, DAMAGED, NO_MEMORY, NO_THREAD, NO_ROOM = 9, NOT_WRITTEN, LEFT_OUT };   /* game_trouble; 8 is host.cpp's */
+enum { NOTHING, UNREADABLE, TOO_LARGE, NOT_NES, UNSUPPORTED, DAMAGED, NO_MEMORY, NO_THREAD, NO_ROOM = 9, NOT_WRITTEN, LEFT_OUT };   /* game_trouble; 8 is play.cpp's */
 int game_start(void);
 void game_play(int number, int list);                    /* the number in that list */
 void game_copy(int number, int list);                    /* from a stick to the unit; -1: all of them. Whatever is wished next ends it */
@@ -49,7 +49,7 @@ void car_listen(void);
 void car_unlisten(void);
 int car_drives(void);                                    /* -1 not known, 0 no, 1 yes */
 
-/* host.cpp. A question to the car that no unit has answered yet may end the program. It is written down before; after two that did, this version does not ask again. */
+/* play.cpp. A question to the car that no unit has answered yet may end the program. It is written down before; after two that did, this version does not ask again. */
 int risk_begins(const wchar_t *what);                    /* 0: do not */
 void risk_over(const wchar_t *what);
 const wchar_t *app_folder(void);                         /* with \ at the end; data\ in it is ours to write */

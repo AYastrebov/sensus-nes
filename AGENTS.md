@@ -1,0 +1,34 @@
+# NES Player
+
+A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768x1024 portrait. PackageID `0x000000BB`: never change it.
+**Read `kit/AGENTS.md` first**: the kit (`kit/`, a pinned submodule of sensus-kit) has the view program, the build, the simulator, and the rules that keep a unit working. They hold here.
+
+## Layout
+
+- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it.
+- `host/`: the program's side, if any: `page.def` names the page's signals and the function for each; `*.c` and `*.cpp` have those functions and the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...).
+- `app.conf`: name, ID and version, for the manifest and the program.
+- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`.
+- **GPL-2.0-only**, because of the emulator. The kit's `host/` is MIT and is used here; nothing of this repository goes back into the kit, and nothing of Slint (GPL-3.0) comes in.
+- `third_party/quicknes`: the emulator, unmodified (`ORIGIN.txt`). Keep it so.
+- `host/play.cpp`: when a game goes on, on Qt's thread; `host/game.c`: the second thread, which reads the sticks and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws the picture in OpenGL over the page; `host/car.c` asks whether the car drives.
+- It has no games and must never get any without a licence that allows it.
+- A game goes on only when the car, or a person who was asked, says that it stands: the tests `drives`, `sets-off` and `silent*` must stay.
+- It writes only to `data\\games` of its own folder, never to a stick but for its log: the tests `keep`, `copy-*` and `sequel` must stay.
+- `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
+
+## Build and test
+
+```sh
+git submodule update --init      # once per clone
+make test                        # 42 PASS lines; ONLY="..." for some; pictures in build/test
+make test KIT=../sensus-kit      # against a kit that is being changed
+make run                         # by hand in the simulator
+```
+
+A pass says nothing about a car: say "simulator only" of a version until somebody reports a run in a car, with the IHU version.
+
+## Release
+
+`kit/skills/sensus-kit/scripts/release.py` has the steps and checks them: version in `app.conf`, `CHANGELOG.md`, tests, a tag `v<VersionName>`, the package. Ask the maintainer before a tag is pushed or a package goes to the store.
+Versions up to 0.1.1-beta were made in `sensus-slint` and have their tags there (`nes-<version>`); the first one from here is the next.

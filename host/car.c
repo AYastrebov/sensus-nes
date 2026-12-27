@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only
- * Does the car drive? From apps/slint-showcase/host/car/car.c (MIT), the part about driving.
+ * Does the car drive? From host/car/car.c of the Slint Showcase (sensus-slint, MIT), the part about driving.
  * A listener is a pointer to a table of functions, a destructor first. The calls may come on any thread. What the other entries bring is not
  * logged: some of it may be private. */
 #include "app.h"

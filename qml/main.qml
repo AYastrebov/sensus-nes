@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // NES Player. The unit has Qt 5.1: QtQuick 2.0 and ES5 JavaScript only.
-// The window covers the whole screen and is see-through; host/host.cpp says which part of it is ours, and draws the game's picture over this page,
+// The window covers the whole screen and is see-through; the kit's host/tile.cpp says which part of it is ours, and draws the game's picture over this page,
 // into the place that is left for it at the top. So nothing of the page may be there during a game.
 import QtQuick 2.0
 
@@ -235,7 +235,7 @@ Item {
         // ---- a game, under its picture ----
         Item {
             id: controls
-            y: Math.floor(root.placeWidth * 49 / 64)            // as put_picture() in host.cpp
+            y: Math.floor(root.placeWidth * 49 / 64)            // as put_picture() in host/play.cpp
             width: parent.width; height: parent.height - y
             visible: root.phase === 2 && root.full
 

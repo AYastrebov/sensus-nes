@@ -6,7 +6,7 @@ It is not affiliated with Nintendo, and has no games in it.
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, and only while parked.
 
-| ![The games](../../images/nes-list.png) | ![A game](../../images/nes-game.png) | ![Pause](../../images/nes-pause.png) |
+| ![The games](images/nes-list.png) | ![A game](images/nes-game.png) | ![Pause](images/nes-pause.png) |
 |---|---|---|
 | The games on the unit and on a stick | A game, with its pad | Pause |
 
@@ -52,17 +52,17 @@ After a few minutes of play, the log says it: `NESPlayer.log` on a USB stick, or
 
 ## Building
 
-On Linux, with clang, lld, llvm, make, Python 3 and uv:
+On Linux, with clang, lld, llvm, make, Python 3 and uv. The view program, the build and the simulator are [sensus-kit](https://github.com/AYastrebov/sensus-kit), pinned in `kit/`:
 
 ```sh
-make -C ../../OpenIHU/sdk libs     # once
+git clone --recursive https://github.com/AYastrebov/sensus-nes
 make                               # build/pkg, the package
 make test                          # 42 PASS lines, about a minute; ONLY="page a9" for some
 make dist                          # the package as a zip
 ```
 
-`host/game.c` is the second thread, which reads the stick and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws; `host/host.cpp` is the program
-around them and decides when a game goes on; `qml/` is the page. The tests play a cartridge of their own, `tests/cartridge.py`.
+`host/game.c` is the second thread, which reads the stick and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws; `host/play.cpp` decides when a game goes on, and the kit's `kit/host/tile.cpp` is the program
+around them; `qml/` is the page. The tests play a cartridge of their own, `tests/cartridge.py`.
 
 ## Licence
 

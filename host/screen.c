@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * From apps/slint-showcase/host/screen.c, with a small picture made large. Puts it on the screen with OpenGL ES 2, on top of what Qt has just drawn and in Qt's own context.
+ * From host/screen.c of the Slint Showcase (sensus-slint, MIT), with a small picture made large. Puts it on the screen with OpenGL ES 2, on top of what Qt has just drawn and in Qt's own context.
  * Every setting it changes is put back. No function that takes a float by value is called. The library is loaded by
  * name while running, so that a unit without it gives a line in the log and not an app that does not start. */
 #include <ihu/ihu.h>
