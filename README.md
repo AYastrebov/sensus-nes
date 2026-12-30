@@ -1,6 +1,6 @@
 # NES Player
 
-Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **Beta: it has run in a PC simulator only, not in a car.**
+Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **No car has run it yet:** it was tried on a PC only, in a simulator and in an emulation of the head unit. **0.2.0-beta, described here, also keeps your place in a game and its battery saves; 0.1.2-beta does not.**
 It is not affiliated with Nintendo, and has no games in it.
 
 **[A short tour is on its page](https://ayastrebov.github.io/sensus-nes/).**
@@ -29,18 +29,18 @@ Copies are in `data\games` in the app's folder: updates keep them, removing the 
 **What a game keeps** is in `data\saves` beside them, never on a stick: the place you left it at, written at every pause and when the app is made small or closed, and the memory that
 a battery kept in its cartridge (the progress of games like Zelda), written then too and ten seconds after the game has changed it. The copy on the unit and the same file on a stick
 share them. There is one place for each game and no way yet to choose among several. A game that is ended by the unit going out in the middle of play keeps its battery, not its place.
-This is in the source only: no released version has it yet.
+This is new in 0.2.0-beta; 0.1.2-beta keeps nothing.
 
 The game waits while the app is a small tile or hidden, and as soon as the unit says that the car drives. Afterwards it waits for **Go on**.
 **If the unit does not say whether the car drives, the app asks you each time.** It then cannot stop a game by itself when you set off.
 
 During a game it has the car's music output, so the radio stops; in a pause the output is given back. If another source takes the sound, the game goes on without.
 
-**On an IHU 3.0**, or a unit the app does not know, it does not ask the car whether it drives or for its music output: those calls were only read in the firmware of a 3.2. It asks you each time whether the car is parked, and plays on the unit's default sound output, which may not be heard. The list says so at its foot; **Try them** there lets the app ask the car as on a 3.2, at the latest from its next start. Nobody has tried either way in a car. This is in the source only: no released version has it yet.
+**On an IHU 3.0**, or a unit the app does not know, it does not ask the car whether it drives or for its music output: those calls were only read in the firmware of a 3.2. It asks you each time whether the car is parked, and plays on the unit's default sound output, which may not be heard. The list says so at its foot; **Try them** there lets the app ask the car as on a 3.2, at the latest from its next start. Nobody has tried either way in a car. This is new in 0.2.0-beta.
 
 ## What this first version does not do
 
-- The released versions keep nothing: no place, and no battery of a cartridge. No version has several places to choose from.
+- There is one place for each game, not several to choose from. 0.1.2-beta keeps nothing: no place, and no battery of a cartridge.
 - No second pad, light gun or USB gamepad. Games for European consoles run at the American speed.
 - At most 2000 games are shown; the page says so if there are more.
 - The first and last 8 of the picture's 240 lines are left out, as on a television.
@@ -60,7 +60,7 @@ After a few minutes of play, the log says it: `NESPlayer.log` on a USB stick, or
 
 ## Install
 
-With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**. Then **Apps**, **NES Player**, **Install**, while parked. It is listed for the IHU 3.2.
+With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**. Then **Apps**, **NES Player**, **Install**, while parked. That is 0.1.2-beta. For 0.2.0-beta, first choose `beta` with the **Branch** button under the repository. It is listed for the IHU 3.2.
 It has no games in it: you need `.nes` files that you may use, on a USB stick.
 The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes; there is no file for a USB stick. [What changed in each version](CHANGELOG.md).
 Read [what to know first](https://github.com/AYastrebov/sensus-apps#readme), above all with an IHU 3.0 or 3.1.

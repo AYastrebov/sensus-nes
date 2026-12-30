@@ -10,13 +10,14 @@
     "**Pause** has **Go on**, **Reset** and **Other game**."
   ],
   "know": [
-    "**No car has run it yet.** It has run in a PC simulator only, so nobody knows yet whether it is fast enough, or whether the sound is heard.",
+    "**No car has run it yet.** It was tried on a PC only, in a simulator and in an emulation of the head unit, so nobody knows yet whether it is fast enough, or whether the sound is heard.",
     "**Only while parked.** A game waits as soon as the unit says that the car drives. If the unit does not say, the app asks you each time, and cannot stop a game by itself.",
     "You need `.nes` files that you may use. Unpack zip files first.",
     "It takes the car's music output during a game, so the radio stops until you pause.",
-    "Nothing is saved yet: a game begins anew each time. No gamepads.",
+    "0.1.2-beta saves nothing: a game begins anew each time. 0.2.0-beta keeps one place for each game, and its battery saves. No gamepads.",
     "It does not go online. Its log never has the name of a file."
   ],
+  "install": ["That is 0.1.2-beta. For 0.2.0-beta, choose `beta` with the **Branch** button under the repository first."],
   "shots": [
     {"image": "images/nes-list.png", "alt": "The list of games: those on the unit first, then those on a stick, each with a button", "caption": "The games on the unit and on a stick"},
     {"image": "images/nes-game.png", "alt": "A game with the pad under it", "caption": "A game, with its pad"},

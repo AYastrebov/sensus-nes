@@ -2,10 +2,11 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
-## Not released
+## 0.2.0-beta, 2026-12-30
 
-Simulator only.
+No car has run this version: tried on a PC only, in a simulator and in an emulation of the head unit.
 
+- Protected against a fault of the unit's own system, which can make an app skip a few instructions after a system call. It closed NES Player in the emulator; whether it happens in a car is not known. The program is a little larger for it.
 - The log says which unit it is, an IHU 3.0 or one of the 3.2's kind, by the display driver in its Windows.
 - On a unit that is not of the 3.2's kind, the app does not ask the car whether it drives, or for its music output: both calls were only read in a 3.2's firmware. It asks you whether the car is parked, as where the car says nothing, and plays on the unit's default sound output. The list says so, and **Try them** lets the app ask the car after all; **Leave out** takes that back.
 - A game goes on where it was left: its place is kept at every pause and when the app is made small or closed, one for each game. **Reset** in the pause begins it anew.
