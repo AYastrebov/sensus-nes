@@ -334,6 +334,17 @@ def saves():
     return bad
 
 
+def words():
+    """The unit's Qt 5.1 does not load a page that has one of JavaScript's old reserved words as a name; the PC's Qt does"""
+    old = 'abstract boolean byte char class double enum export extends final float goto implements int interface long native package private protected public short static super synchronized throws transient volatile'
+    bad = []
+    for f in sorted((APP / 'qml').glob('*.qml')):
+        text = re.sub(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', lambda m: '\n' * m[0].count('\n'), f.read_text(), flags=re.S)
+        text = re.sub(r'\bproperty\s+(double|int)\b|\bsignal\s+\w+\([^)]*\)|(?<=\.)\w+', '', text)      # types, and what comes after a dot
+        bad += [f'{f.name}:{text[:m.start()].count(chr(10)) + 1}: {m[0]}' for m in re.finditer(rf'\b({"|".join(old.split())})\b', text)]
+    return bad
+
+
 def page():
     from PySide6.QtCore import QObject, QPoint, Qt, QUrl, qInstallMessageHandler
     from PySide6.QtGui import QColor, QGuiApplication
@@ -421,7 +432,7 @@ def page():
 
     # the pad, with several fingers
     put(phase=2, sound=1); im = shot('pad')
-    expect('nothing covers the picture', {im.pixelColor(x, y).name() for x in range(12, 756, 20) for y in range(58, 626, 20)}, {'#181818'})
+    expect('nothing covers the picture', {im.pixelColor(x, y).name() for x in range(12, 756, 20) for y in range(58, 626, 20)}, {'#000000'})
     told()
     def touch(*what):
         s = QTest.touchEvent(view, finger)
@@ -463,7 +474,7 @@ def page():
     return bad + [t for t in said if 'Injection of parameters' not in t]          # Qt 5.1 knows no other way
 
 
-PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'sequel': sequel, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'saves': saves, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
+PARTS = {**{n: lambda n=n: scene(n) for n in SCENES}, 'sticks': sticks, 'swap': swap, 'ends': ends, 'keep': keep, 'copy-all': copy_all, 'sequel': sequel, 'copy-stop': copy_stop, 'copy-full': copy_full, 'copy-refused': copy_refused, 'saves': saves, 'words': words, 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
          'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'logs': lambda: ihu_logs.check(pkg, out / 'logs'), 'page': page}
 names = sys.argv[3:] or list(PARTS)
 shutil.rmtree(out, ignore_errors=True)

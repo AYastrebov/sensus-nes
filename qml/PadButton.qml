@@ -13,8 +13,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: button.round ? width / 2 : height / 2
-        color: button.down ? "#ffa348" : button.round ? "#c25a00" : "#484848"
-        border.width: 2; border.color: button.down ? "#ffffff" : "#707070"
+        gradient: Gradient {
+            GradientStop { position: 0; color: button.down ? "#8ab8da" : "#383838" }
+            GradientStop { position: 1; color: button.down ? "#4f7896" : "#121212" }
+        }
+        border.width: 2; border.color: button.down ? "#ffffff" : "#959595"
     }
-    Text { anchors.centerIn: parent; text: button.label; color: "#ffffff"; font.pixelSize: button.round ? 48 : 20; font.bold: button.round }
+    Text { anchors.centerIn: parent; text: button.label; color: "#ffffff"; font.pixelSize: button.round ? 48 : 20 }
 }

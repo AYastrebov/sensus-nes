@@ -5,7 +5,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 
 ## Layout
 
-- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it.
+- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` here replaces the kit's. The look follows the unit's own screens: `icons/draw.py` draws the icons and the surfaces (`qml/pics`), each as high as what it is for; only the width may be stretched, or the fine lines blur. No old reserved word (`long`, `int`, `final`, ...) as a name: the unit's Qt then does not load the page, the PC's does; the test `words` looks for them.
 - `host/`: the program's side, if any: `page.def` names the page's signals and the function for each; `*.c` and `*.cpp` have those functions and the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...).
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`.
@@ -14,6 +14,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - **GPL-2.0-only**, because of the emulator. The kit's `host/` is MIT and is used here; nothing of this repository goes back into the kit, and nothing of Slint (GPL-3.0) comes in.
 - `third_party/quicknes`: the emulator, unmodified (`ORIGIN.txt`). Keep it so.
 - `host/play.cpp`: when a game goes on, on Qt's thread; `host/game.c`: the second thread, which reads the sticks and plays; `host/sound.c` gives the sound away and thereby sets the speed; `host/screen.c` draws the picture in OpenGL over the page; `host/car.c` asks whether the car drives.
+- `make shots` makes the pictures of the README: copy `build/shots/*.png` to `images/`. The game in them is taken from `images/nes-game.png` itself, for the page only leaves its place free.
 - It has no games and must never get any without a licence that allows it.
 - A game goes on only when the car, or a person who was asked, says that it stands: the tests `drives`, `sets-off` and `silent*` must stay.
 - It writes only to `data\\games` and `data\\saves` of its own folder, never to a stick but for its log: the tests `keep`, `copy-*`, `sequel` and `saves` must stay.
@@ -24,7 +25,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 
 ```sh
 git submodule update --init      # once per clone
-make test                        # 47 PASS lines; ONLY="..." for some; pictures in build/test
+make test                        # 48 PASS lines; ONLY="..." for some; pictures in build/test
 make test KIT=../sensus-kit      # against a kit that is being changed
 make run                         # by hand in the simulator
 ```

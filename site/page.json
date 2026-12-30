@@ -1,5 +1,5 @@
 {
-  "tint": "#ffc9c4", "ink": "#3d0d0a", "accent": "#b02a20",
+  "tint": "#7fabc9", "ink": "#0f1c26", "accent": "#2f6690",
   "headline": "Play NES games on your Volvo's Sensus screen, while parked",
   "lead": "NES Player runs `.nes` files from a USB stick, or copied from one to the unit, with a pad to touch and sound. **There are no games in it.**",
   "hero": {"image": "images/nes-game.png", "alt": "A game in the upper part of the screen and a pad with a cross, A, B, Select, Start and Pause below"},
@@ -14,10 +14,10 @@
     "**Only while parked.** A game waits as soon as the unit says that the car drives. If the unit does not say, the app asks you each time, and cannot stop a game by itself.",
     "You need `.nes` files that you may use. Unpack zip files first.",
     "It takes the car's music output during a game, so the radio stops until you pause.",
-    "0.1.2-beta saves nothing: a game begins anew each time. 0.2.0-beta keeps one place for each game, and its battery saves. No gamepads.",
+    "0.1.2-beta saves nothing: a game begins anew each time. From 0.2.0-beta on, it keeps one place for each game, and its battery saves. No gamepads.",
     "It does not go online. Its log never has the name of a file."
   ],
-  "install": ["That is 0.1.2-beta. For 0.2.0-beta, choose `beta` with the **Branch** button under the repository first."],
+  "install": ["That is 0.1.2-beta. For 0.2.1-beta, choose `beta` with the **Branch** button under the repository first."],
   "shots": [
     {"image": "images/nes-list.png", "alt": "The list of games: those on the unit first, then those on a stick, each with a button", "caption": "The games on the unit and on a stick"},
     {"image": "images/nes-game.png", "alt": "A game with the pad under it", "caption": "A game, with its pad"},

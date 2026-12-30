@@ -117,17 +117,21 @@ Item {
         x: root.placeX; y: root.placeY - root.banner
         width: root.placeWidth; height: root.banner
         visible: root.banner > 0
-        color: "#181818"
-        Image { id: logo; x: 28; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; source: "logo.png" }
-        Text { anchors.left: logo.right; anchors.leftMargin: 20; anchors.verticalCenter: logo.verticalCenter; text: "NES Player"; color: "#ffffff"; font.pixelSize: 44 }
+        // as the unit's own tiles: fine lines under a light edge
+        gradient: Gradient { GradientStop { position: 0; color: "#1b1b1b" } GradientStop { position: 0.6; color: "#0a0a0a" } }
+        Image { anchors.fill: parent; source: "pics/shade.png"; fillMode: Image.Tile }
+        Rectangle { width: parent.width; height: 1; color: "#3d3d3d" }
+        Image { id: logo; x: 32; anchors.verticalCenter: parent.verticalCenter; source: "logo.png" }
+        Text { anchors.left: logo.right; anchors.leftMargin: 26; anchors.verticalCenter: logo.verticalCenter; text: "NES Player"; color: "#ffffff"; font.pixelSize: 36 }
     }
 
     Rectangle {
         id: page
         x: root.placeX; y: root.placeY
         width: root.placeWidth; height: root.placeHeight
-        color: "#181818"
+        color: "#000000"
         clip: true
+        Image { y: controls.visible ? controls.y : 0; width: parent.width; height: parent.height - y; source: "pics/lines.png"; fillMode: Image.Tile; smooth: false }
 
         // ---- the games ----
         Item {
@@ -139,17 +143,17 @@ Item {
                 Column {
                     x: 28; anchors.verticalCenter: parent.verticalCenter
                     Text { text: "Games"; color: "#ffffff"; font.pixelSize: 32 }
-                    Text { objectName: "under"; text: root.more ? "Only " + root.rows.length + " are shown, there are more" : "Play only while parked"; color: "#a0a0a0"; font.pixelSize: 22 }
+                    Text { objectName: "under"; text: root.more ? "Only " + root.rows.length + " are shown, there are more" : "Play only while parked"; color: "#959595"; font.pixelSize: 22 }
                 }
                 Button {
                     objectName: "copyAll"
                     anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 270
                     visible: root.full && root.onSticks > 0 && root.phase !== 3
                     live: root.still
-                    label: "Copy all (" + root.onSticks + ")"; base: "#1f7f48"
+                    label: "Copy all (" + root.onSticks + ")"
                     onTapped: root.copy(-1, root.listNumber)
                 }
-                Button { objectName: "fullScreen"; anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 180; visible: !root.full; label: "Full screen"; base: "#303030"; onTapped: root.wantsFullScreen() }
+                Button { objectName: "fullScreen"; anchors.right: parent.right; anchors.rightMargin: 10; y: 8; width: 84; visible: !root.full; picture: "pics/full.png"; onTapped: root.wantsFullScreen() }
             }
             ListView {
                 id: list
@@ -158,28 +162,28 @@ Item {
                 width: parent.width
                 clip: true
                 model: root.rows.length
-                delegate: Rectangle {
+                delegate: Image {
                     id: line
                     property var row: (root.rows[index] || "\t\t").split("\t")
                     property bool here: row[2] === "1"
                     property bool sure: root.removing === index
                     width: ListView.view.width; height: 80
-                    color: touch.pressed ? "#303030" : "#181818"
+                    smooth: false
+                    source: touch.pressed ? "pics/row80_down.png" : "pics/row80.png"
                     Column {
                         x: 28; width: parent.width - 56 - 180
                         anchors.verticalCenter: parent.verticalCenter
                         Text { width: parent.width; text: line.row[0]; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: "#ffffff"; font.pixelSize: 30 }
-                        Text { width: parent.width; text: line.here ? "On the unit" : line.row[1] ? "USB, " + line.row[1] : "USB"; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: line.here ? "#60c080" : "#a0a0a0"; font.pixelSize: 20 }
+                        Text { width: parent.width; text: line.here ? "On the unit" : line.row[1] ? "USB, " + line.row[1] : "USB"; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: line.here ? "#739fbf" : "#959595"; font.pixelSize: 20 }
                     }
-                    Rectangle { anchors.bottom: parent.bottom; x: 28; width: parent.width - x; height: 1; color: "#303030" }
                     MouseArea { id: touch; anchors.fill: parent; onClicked: if (root.still) root.play(index, root.listNumber) }
                     Button {
                         objectName: "row" + index
-                        anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                         width: 170; height: 64
                         live: root.still
                         label: !line.here ? "Copy" : line.sure ? "Sure?" : "Remove"
-                        base: line.sure ? "#a03030" : "#303030"
+                        danger: line.sure
                         onTapped: {
                             if (!line.here) root.copy(index, root.listNumber);
                             else if (line.sure) root.remove(index, root.listNumber);
@@ -188,6 +192,7 @@ Item {
                     }
                 }
             }
+            Bar { view: list }
             // a unit that is not of the 3.2's kind: what was only read in a 3.2's firmware is left out until somebody says otherwise
             Rectangle {
                 id: other
@@ -195,7 +200,8 @@ Item {
                 visible: root.unit !== 32 && root.phase === 0
                 anchors.bottom: parent.bottom
                 width: parent.width; height: 96
-                color: "#2a2416"
+                color: "#141414"
+                Rectangle { width: parent.width; height: 1; color: "#3d3d3d" }
                 Text {
                     x: 20; width: parent.width - 250; anchors.verticalCenter: parent.verticalCenter
                     wrapMode: Text.Wrap; color: "#e8d9b0"; font.pixelSize: 20
@@ -207,7 +213,7 @@ Item {
                     objectName: "tryCar"
                     anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 210
                     live: root.still
-                    label: root.carCalls ? "Leave out" : "Try them"; base: "#5a4a1c"
+                    label: root.carCalls ? "Leave out" : "Try them"
                     onTapped: root.act(root.carCalls ? 8 : 7)
                 }
             }
@@ -218,7 +224,7 @@ Item {
                 visible: root.rows.length === 0
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                 text: root.trouble >= 6 && root.trouble <= 8 ? root.reason(root.trouble) : root.games === "" ? "Reading..." : "No games found.\n\nPut your own .nes files on a USB stick, at the top or in a folder. Zip files must be unpacked first.\n\nThen play them from the stick, or copy them to the unit."
-                color: "#a0a0a0"; font.pixelSize: 28
+                color: "#959595"; font.pixelSize: 28
             }
             Button {
                 objectName: "stop"
@@ -229,9 +235,9 @@ Item {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                width: Math.min(note.implicitWidth + 48, parent.width - 40); height: 60; radius: 30
+                width: Math.min(note.implicitWidth + 48, parent.width - 40); height: 60
                 visible: note.text !== ""
-                color: "#505050"
+                color: "#262626"; border.width: 1; border.color: "#484848"
                 Text {
                     id: note
                     objectName: "note"
@@ -253,7 +259,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 20
                 Button { objectName: "tileLeave"; width: 200; label: "Other game"; onTapped: root.act(3) }
-                Button { objectName: "tileGoOn"; width: 200; live: !root.driving; label: "Go on"; base: "#1f7f48"; onTapped: root.act(2) }
+                Button { objectName: "tileGoOn"; width: 200; live: !root.driving; label: "Go on"; onTapped: root.act(2) }
             }
         }
 
@@ -273,13 +279,11 @@ Item {
                     x: 18; anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(250, parent.height - 20); height: width
                     property real part: width / 3
-                    Rectangle { anchors.fill: parent; radius: width / 2; color: "#242424" }
-                    Rectangle { x: cross.part; width: cross.part; height: parent.height; radius: 10; color: "#585858" }
-                    Rectangle { y: cross.part; width: parent.width; height: cross.part; radius: 10; color: "#585858" }
-                    Rectangle { visible: (root.held & 16) !== 0; x: cross.part; width: cross.part; height: cross.part; radius: 10; color: "#ffa348" }
-                    Rectangle { visible: (root.held & 32) !== 0; x: cross.part; y: 2 * cross.part; width: cross.part; height: cross.part; radius: 10; color: "#ffa348" }
-                    Rectangle { visible: (root.held & 64) !== 0; y: cross.part; width: cross.part; height: cross.part; radius: 10; color: "#ffa348" }
-                    Rectangle { visible: (root.held & 128) !== 0; x: 2 * cross.part; y: cross.part; width: cross.part; height: cross.part; radius: 10; color: "#ffa348" }
+                    Image { anchors.fill: parent; source: "pics/cross.png" }
+                    Rectangle { visible: (root.held & 16) !== 0; x: cross.part; width: cross.part; height: cross.part; radius: 2; opacity: 0.6; color: "#8ab8da" }
+                    Rectangle { visible: (root.held & 32) !== 0; x: cross.part; y: 2 * cross.part; width: cross.part; height: cross.part; radius: 2; opacity: 0.6; color: "#8ab8da" }
+                    Rectangle { visible: (root.held & 64) !== 0; y: cross.part; width: cross.part; height: cross.part; radius: 2; opacity: 0.6; color: "#8ab8da" }
+                    Rectangle { visible: (root.held & 128) !== 0; x: 2 * cross.part; y: cross.part; width: cross.part; height: cross.part; radius: 2; opacity: 0.6; color: "#8ab8da" }
                 }
                 PadButton { id: pause; objectName: "pause"; label: "PAUSE"; x: 319; y: 24; width: 150; height: 60 }
                 PadButton { id: select; objectName: "select"; bit: 4; label: "SELECT"; held: root.held; x: 276; y: parent.height - height - 34; width: 92; height: 64 }
@@ -334,9 +338,9 @@ Item {
                 spacing: 20
                 Button { objectName: "leave"; width: 200; label: "Other game"; onTapped: root.act(3) }
                 Button { objectName: "reset"; width: 200; live: !root.driving; label: "Reset"; onTapped: root.act(4) }
-                Button { objectName: "goOn"; width: 200; live: !root.driving; label: "Go on"; base: "#1f7f48"; onTapped: root.act(2) }
+                Button { objectName: "goOn"; width: 200; live: !root.driving; label: "Go on"; onTapped: root.act(2) }
             }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; objectName: "kept"; text: "Your place is kept: the game goes on from here next time"; color: "#a0a0a0"; font.pixelSize: 22 }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; objectName: "kept"; text: "Your place is kept: the game goes on from here next time"; color: "#959595"; font.pixelSize: 22 }
         }
 
         // ---- is the car parked? Under the picture of a game, which would cover it ----
@@ -345,19 +349,20 @@ Item {
             y: controls.visible ? controls.y : 0
             width: parent.width; height: parent.height - y
             visible: root.asking !== 0
-            color: "#181818"
+            color: "#000000"
+            Image { anchors.fill: parent; source: "pics/lines.png"; fillMode: Image.Tile; smooth: false }
             MouseArea { anchors.fill: parent }              // nothing behind it is to be tapped
             Column {
                 anchors.centerIn: parent
                 spacing: 22
                 Text { objectName: "ask"; anchors.horizontalCenter: parent.horizontalCenter; text: root.asking === 1 ? "Asking the car..." : "Is the car parked?"; color: "#ffffff"; font.pixelSize: 36 }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; visible: root.asking === 2; text: "It does not tell the app. Never play while driving."; color: "#a0a0a0"; font.pixelSize: 24 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; visible: root.asking === 2; text: "It does not tell the app. Never play while driving."; color: "#959595"; font.pixelSize: 24 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.asking === 2
                     spacing: 20
                     Button { objectName: "notParked"; width: 200; label: "No"; onTapped: root.act(6) }
-                    Button { objectName: "parked"; width: 260; label: "Yes, it is parked"; base: "#1f7f48"; onTapped: root.act(5) }
+                    Button { objectName: "parked"; width: 260; label: "Yes, it is parked"; onTapped: root.act(5) }
                 }
             }
         }

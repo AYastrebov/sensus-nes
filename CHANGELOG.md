@@ -2,6 +2,14 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
+## 0.2.1-beta, 2026-12-30
+
+No car has run this version: tried on a PC only, in a simulator and in an emulation of the head unit.
+
+- A new look, made after the unit's own screens: black with fine lines, shaded buttons and rows, and a dark pad whose buttons turn blue while they are held. Every button is where it was and as large as it was; the one for full screen has a sign instead of a name.
+- A new icon: a white line drawing, as the unit's own.
+- A long list of games shows how far it is scrolled.
+
 ## 0.2.0-beta, 2026-12-30
 
 No car has run this version: tried on a PC only, in a simulator and in an emulation of the head unit.
