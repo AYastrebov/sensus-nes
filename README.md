@@ -12,7 +12,7 @@ It is not affiliated with Nintendo, and has no games in it.
 |---|---|---|
 | The games on the unit and on a stick | A game, with its pad | Pause |
 
-The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later). All from the PC simulator.
+The game shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later). The pictures are from the unit's own system in an emulator.
 
 ## How to use it
 
@@ -38,7 +38,7 @@ During a game it has the car's music output, so the radio stops; in a pause the 
 
 **On an IHU 3.0**, or a unit the app does not know, it does not ask the car whether it drives or for its music output: those calls were only read in the firmware of a 3.2. It asks you each time whether the car is parked, and plays on the unit's default sound output, which may not be heard. The list says so at its foot; **Try them** there lets the app ask the car as on a 3.2, at the latest from its next start. Nobody has tried either way in a car. This is new in 0.2.0-beta.
 
-## What this first version does not do
+## What it does not do
 
 - There is one place for each game, not several to choose from. 0.1.2-beta keeps nothing: no place, and no battery of a cartridge.
 - No second pad, light gun or USB gamepad. Games for European consoles run at the American speed.
@@ -72,7 +72,7 @@ On Linux, with clang, lld, llvm, make, Python 3 and uv. The view program, the bu
 ```sh
 git clone --recursive https://github.com/AYastrebov/sensus-nes
 make                               # build/pkg, the package
-make test                          # 47 PASS lines, about a minute; ONLY="page a9" for some
+make test                          # 48 PASS lines, about a minute; ONLY="page a9" for some
 make dist                          # the package as a zip
 ```
 
