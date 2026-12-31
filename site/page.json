@@ -19,11 +19,8 @@
     "**Only while parked.** A game waits as soon as the unit says that the car drives. If the unit does not say, the app asks you each time, and cannot stop a game by itself.",
     "You need `.nes` files that you may use. Unpack zip files first.",
     "It takes the car's music output during a game, so the radio stops until you pause.",
-    "0.1.2-beta saves nothing: a game begins anew each time. From 0.2.0-beta on, it keeps one place for each game, and its battery saves. No gamepads.",
+    "It keeps one place for each game, and its battery saves. No gamepads.",
     "It does not go online. Its log never has the name of a file."
-  ],
-  "install": [
-    "That is 0.1.2-beta. For 0.2.1-beta, choose `beta` with the **Branch** button under the repository first."
   ],
   "shots": [
     {

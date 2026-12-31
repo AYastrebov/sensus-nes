@@ -1,6 +1,6 @@
 # NES Player
 
-Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **No car has run it yet:** it was tried on a PC only, in a simulator and in an emulation of the head unit. **0.2.1-beta, described here, also keeps your place in a game and its battery saves; 0.1.2-beta does not.**
+Plays games for the Nintendo Entertainment System from a USB stick, or copied from one to the unit, on Volvo Sensus head units (IHU). **No car has run it yet:** it was tried on a PC only, in a simulator and in an emulation of the head unit.
 It is not affiliated with Nintendo, and has no games in it.
 
 **[A short tour is on its page](https://ayastrebov.github.io/sensus-nes/).**
@@ -60,7 +60,7 @@ After a few minutes of play, the log says it: `NESPlayer.log` on a USB stick, or
 
 ## Install
 
-With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**. Then **Apps**, **NES Player**, **Install**, while parked. That is 0.1.2-beta. For 0.2.1-beta, first choose `beta` with the **Branch** button under the repository. It is listed for the IHU 3.2.
+With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**. Then **Apps**, **NES Player**, **Install**, while parked. It is listed for the IHU 3.2.
 It has no games in it: you need `.nes` files that you may use, on a USB stick.
 The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes; there is no file for a USB stick. [What changed in each version](CHANGELOG.md).
 Read [what to know first](https://github.com/AYastrebov/sensus-apps#readme), above all with an IHU 3.0 or 3.1.
